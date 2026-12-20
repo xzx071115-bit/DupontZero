@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>零杜邦 DupontZero · 嘉立创EDA 核心板扩展底板 Agent 在线展台</title>
+<style>
+  :root { --bg:#080d1a; --card:#111a30; --border:#243359; --text:#eef2ff; --muted:#97a8cf; --ok:#22c55e; --accent:#38bdf8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:radial-gradient(circle at top,#142142 0%,#080d1a 55%); color:var(--text); line-height:1.6; }
+  .wrap { max-width:1100px; margin:0 auto; padding:36px 22px 60px; }
+  .hero { text-align:center; padding:24px 0 32px; }
+  .tag { display:inline-block; background:rgba(56,189,248,.14); color:var(--accent); border:1px solid rgba(56,189,248,.35); border-radius:999px; padding:4px 14px; font-size:13px; margin-bottom:14px; }
+  h1 { margin:0 0 12px; font-size:36px; letter-spacing:-0.5px; }
+  .lead { color:var(--muted); max-width:760px; margin:0 auto 22px; font-size:16px; }
+  .btns { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; }
+  a.btn { text-decoration:none; padding:10px 20px; border-radius:10px; font-weight:600; font-size:14px; }
+  a.btn.primary { background:#2563eb; color:#fff; }
+  a.btn.ghost { background:#131d36; color:var(--text); border:1px solid var(--border); }
+  .grid3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; margin:28px 0; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; }
+  .card h3 { margin:0 0 8px; font-size:18px; }
+  .card p { color:var(--muted); font-size:14px; margin:0 0 14px; }
+  .metrics { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  .m { background:#0a1122; border:1px solid var(--border); border-radius:8px; padding:4px 10px; font-size:12px; color:#a7f3d0; }
+  footer { text-align:center; color:var(--muted); font-size:13px; margin-top:40px; border-top:1px solid var(--border); padding-top:20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="tag">#嘉立创EDA AI生态热身赛 · AI Agent 赛道 · 零依赖纯标准库</div>
+    <h1>零杜邦 DupontZero</h1>
+    <p class="lead">告别杜邦线掉线与顶底镜像插反烧板。基于嘉立创EDA专业版（<code>.eprj3</code> + 后台无头 CLI）的核心板扩展底板生成、排母 0.000 mil 几何指纹锁与双会话重开真连通签核 Agent。</p>
+    <div class="btns">
+      <a class="btn primary" href="case01_report.html">打开 Case 01 · STM32 4层交互报告 →</a>
+      <a class="btn ghost" href="case02_report.html">打开 Case 02 · 反插/漂移回滚实证</a>
+      <a class="btn ghost" href="case03_report.html">打开 Case 03 · ESP32-S3 4层交互报告</a>
+      <a class="btn ghost" href="https://github.com/xzx071115-bit/DupontZero">GitHub 开源仓库</a>
+    </div>
+  </div>
+
+  <div class="grid3">
+    <div class="card">
+      <h3>Case 01 · STM32F103C8T6 4层底板</h3>
+      <p>双页模块化原理图 + 免费 4 层叠层（L2=GND / L3=3V3）+ 45° 倒角走线 + 4×M3 安装孔 + 防插反丝印。</p>
+      <div class="metrics">
+        <span class="m">40 针误差 0.000 mil</span>
+        <span class="m">0 飞线 / 0 DRC</span>
+        <span class="m">2 页 ERC 零警告</span>
+        <span class="m">4 层重开实铜一致</span>
+      </div>
+      <a class="btn primary" href="case01_report.html">查看实时 SVG 铜层与镜像模拟</a>
+    </div>
+
+    <div class="card">
+      <h3>Case 02 · 异常注入与自动回滚</h3>
+      <p>实时注入底插未镜像（80 违规）、USB 遮挡、TX-TX 冲突，以及真工程排母 +5.0 mil 漂移拦截与自动回滚。</p>
+      <div class="metrics">
+        <span class="m">80 条反插阻断</span>
+        <span class="m">+5.0 mil 实时拦截</span>
+        <span class="m">自动回滚 0.000 mil</span>
+      </div>
+      <a class="btn primary" href="case02_report.html">查看拦截与回滚证据</a>
+    </div>
+
+    <div class="card">
+      <h3>Case 03 · ESP32-S3 44针 4层底板</h3>
+      <p>自动避开全部 Strapping（GPIO0/3/45/46）与 Octal PSRAM（GPIO35-37），跨核心板端到端零误差生成。</p>
+      <div class="metrics">
+        <span class="m">44 针误差 0.000 mil</span>
+        <span class="m">0 飞线 / 0 DRC</span>
+        <span class="m">4 层重开实铜一致</span>
+      </div>
+      <a class="btn primary" href="case03_report.html">查看实时 SVG 铜层与镜像模拟</a>
+    </div>
+  </div>
+
+  <footer>
+    零杜邦 DupontZero · 所有 SVG 铜层与签核数据均由本机 JLCEDA Pro 4.1.128 真实 <code>.eprj3</code> 工程实跑产出 · MIT License
+  </footer>
+</div>
+</body>
+</html>

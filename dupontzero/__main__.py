@@ -12,6 +12,7 @@ from .eda_cli import doctor
 from .mate_solver import run_selftest as mate_selftest
 from .mate_solver import solve_mating
 from .pin_orchestrator import run_selftest as pin_selftest
+from .report_html import generate_html_report
 from .true_gate import run_selftest as gate_selftest
 from .true_gate import run_true_gate
 from .vendor_bench import run_vendor_benchmark
@@ -36,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     p_case.add_argument("case", help="Case name (e.g. case01_stm32_carrier) or path to JSON")
     p_case.add_argument("--eda", default=None, help="Explicit path to lceda-pro.exe")
     p_case.add_argument("--out", type=Path, default=None, help="Output work directory")
+    p_case.add_argument("--html", type=Path, default=None, help="Optional path to write offline HTML/SVG interactive report")
 
     p_bench = sub.add_parser("bench", help="Run standardized 3-task benchmark across configured LLM vendors")
     p_bench.add_argument("--config", type=Path, default=Path("benchmarks/vendors.local.json"), help="Vendor config JSON")
@@ -75,6 +77,9 @@ def main(argv: list[str] | None = None) -> int:
         if not cpath.is_file():
             cpath = Path("cases") / (args.case if args.case.endswith(".json") else f"{args.case}.json")
         report = build_and_verify_case(cpath, out_dir=args.out, eda_exe=args.eda)
+        if args.html:
+            html_path = generate_html_report(report, args.html)
+            report["html_report"] = str(html_path)
         print(json.dumps(report, ensure_ascii=False, indent=2))
         ok = report["true_gate"]["gate_passed"]
         if report.get("fault_injection_demo"):
