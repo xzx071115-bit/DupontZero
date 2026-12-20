@@ -1,7 +1,9 @@
 {
   "case_id": "case03_esp32s3_dock",
-  "title": "ESP32-S3-DevKitC-1 模块化去杜邦线底板（自动避开 Strapping 与 Octal PSRAM）",
+  "title": "ESP32-S3-DevKitC-1 4 层去杜邦线底板（双页原理图 + 自动避开 Strapping 与 Octal PSRAM）",
   "core_board": "ESP32S3_DevKitC1_44P",
+  "layers": 4,
+  "multi_page": true,
   "mount": "top_plug",
   "core_origin_mil": [1800.0, 1800.0],
   "modules": [

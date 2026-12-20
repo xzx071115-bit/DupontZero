@@ -62,83 +62,111 @@ async function openDoc(uuid) {
   throw Error("Could not open doc: " + uuid);
 }
 
-// ==================== 1. SCHEMATIC PHASE ====================
-await openDoc(cfg.sheet);
+// ==================== 1. MULTI-PAGE MODULAR SCHEMATIC PHASE ====================
+// Page 1: Core-board mating sockets & power bulk filter
+// Page 2: Peripheral module interfaces & onboard bus pull-ups
 const projInfo = await eda.dmt_Project.getCurrentProjectInfo();
 const schInfos = await eda.dmt_Schematic.getAllSchematicsInfo();
-const pageInfos = await eda.dmt_Schematic.getAllSchematicPagesInfo();
 const schMeta = schInfos.find(s => s.uuid === cfg.schematic) || schInfos[0];
-const pageMeta = pageInfos.find(p => p.uuid === cfg.sheet) || pageInfos[0];
 
+let pageInfos = await eda.dmt_Schematic.getAllSchematicPagesInfo();
+let page1Uuid = cfg.sheet;
+let page2Uuid = page1Uuid;
+if (cfg.multiPage && cfg.schParts.some(p => (p.page || 1) === 2)) {
+  if (pageInfos.length < 2) {
+    await eda.dmt_Schematic.createSchematicPage(cfg.schematic);
+    await eda.dmt_Project.waitForReady();
+    await sleep(600);
+    pageInfos = await eda.dmt_Schematic.getAllSchematicPagesInfo();
+  }
+  const p2 = pageInfos.find(p => p.uuid !== page1Uuid);
+  if (p2) page2Uuid = p2.uuid;
+}
+
+const pageMap = { 1: page1Uuid, 2: page2Uuid };
 const placedSch = {};
-const pendingNoConnects = [];
-for (const part of cfg.schParts) {
-  let comp;
-  for (let retry = 0; retry < 3; retry++) {
-    try {
-      comp = await eda.sch_PrimitiveComponent.create(
-        { uuid: part.uuid, libraryUuid: part.libraryUuid },
-        part.schX,
-        part.schY,
-        undefined,
-        part.schRot || 0,
-        false,
-        true,
-        true
-      );
-      if (comp) break;
-    } catch (e) {
-      if (retry === 2) throw Error(`SCH create failed for ${part.ref} (${part.lcsc || part.uuid}): ${e?.message || e}`);
-      await sleep(800);
+
+for (const pageNum of [1, 2]) {
+  const partsOnPage = cfg.schParts.filter(p => (p.page || 1) === pageNum);
+  if (!partsOnPage.length) continue;
+  const targetPageUuid = pageMap[pageNum];
+  const pageMeta = pageInfos.find(p => p.uuid === targetPageUuid) || pageInfos[0];
+  await openDoc(targetPageUuid);
+
+  const pendingNoConnects = [];
+  for (const part of partsOnPage) {
+    let comp;
+    for (let retry = 0; retry < 3; retry++) {
+      try {
+        comp = await eda.sch_PrimitiveComponent.create(
+          { uuid: part.uuid, libraryUuid: part.libraryUuid },
+          part.schX,
+          part.schY,
+          undefined,
+          part.schRot || 0,
+          false,
+          true,
+          true
+        );
+        if (comp) break;
+      } catch (e) {
+        if (retry === 2) throw Error(`SCH create failed for ${part.ref} (${part.lcsc || part.uuid}): ${e?.message || e}`);
+        await sleep(800);
+      }
+    }
+    if (!comp) throw Error("Failed placing SCH component: " + part.ref);
+    const cid = comp.getState_PrimitiveId();
+    await eda.sch_PrimitiveComponent.modify(cid, { designator: part.ref });
+    const pins = (await eda.sch_PrimitiveComponent.getAllPinsByPrimitiveId(cid)) || [];
+    placedSch[part.ref] = {
+      id: cid,
+      pins: pins.map(p => ({ id: p.getState_PrimitiveId(), num: String(p.getState_PinNumber()), x: p.getState_X(), y: p.getState_Y() })),
+    };
+
+    // Pass 1 (Editor API only): create net wires & standard Power/Ground flags BEFORE Source-layer setNoConnect
+    for (const pin of placedSch[part.ref].pins) {
+      const netName = part.pinNets[pin.num];
+      if (!netName) {
+        pendingNoConnects.push({ primitiveId: cid, pinId: pin.id });
+        continue;
+      }
+      const dx = pin.x <= part.schX ? -20 : 20;
+      phase = `schWire:P${pageNum}:${part.ref}.${pin.num}:${netName}`;
+      await eda.sch_PrimitiveWire.create([pin.x, pin.y, pin.x + dx, pin.y], netName);
     }
   }
-  if (!comp) throw Error("Failed placing SCH component: " + part.ref);
-  const cid = comp.getState_PrimitiveId();
-  await eda.sch_PrimitiveComponent.modify(cid, { designator: part.ref });
-  const pins = (await eda.sch_PrimitiveComponent.getAllPinsByPrimitiveId(cid)) || [];
-  placedSch[part.ref] = {
-    id: cid,
-    pins: pins.map(p => ({ id: p.getState_PrimitiveId(), num: String(p.getState_PinNumber()), x: p.getState_X(), y: p.getState_Y() })),
-  };
+  phase = `schSavePreNC:P${pageNum}`;
+  await eda.sch_Document.save();
+  await sleep(500);
 
-  // Pass 1 (Editor API only): create all net stub wires BEFORE any Source-layer setNoConnect reloads!
-  for (const pin of placedSch[part.ref].pins) {
-    const netName = part.pinNets[pin.num];
-    if (!netName) {
-      pendingNoConnects.push({ primitiveId: cid, pinId: pin.id });
-      continue;
+  // Pass 2 (Source API): mark intentionally unused header pins as No-Connect cleanly
+  if (pendingNoConnects.length && eda.sch_SourcePin?.setNoConnect && projInfo?.uuid && schMeta?.name && pageMeta?.name) {
+    phase = `schSetNoConnect:P${pageNum}`;
+    for (const nc of pendingNoConnects) {
+      await eda.sch_SourcePin.setNoConnect({
+        projectId: projInfo.uuid,
+        schematicName: schMeta.name,
+        pageName: pageMeta.name,
+        primitiveId: nc.primitiveId,
+        pinId: nc.pinId,
+        noConnect: true,
+      });
     }
-    const dx = pin.x <= part.schX ? -20 : 20;
-    phase = `schWire:${part.ref}.${pin.num}:${netName}`;
-    await eda.sch_PrimitiveWire.create([pin.x, pin.y, pin.x + dx, pin.y], netName);
+    await sleep(1200);
   }
+  phase = `schSave:P${pageNum}`;
+  await eda.sch_Document.save();
+  await sleep(400);
 }
-phase = "schSavePreNC";
-await eda.sch_Document.save();
-await sleep(500);
 
-// Pass 2 (Source API): mark intentionally unused header pins as No-Connect cleanly after wires are committed
-if (eda.sch_SourcePin?.setNoConnect && projInfo?.uuid && schMeta?.name && pageMeta?.name) {
-  phase = "schSetNoConnect";
-  for (const nc of pendingNoConnects) {
-    await eda.sch_SourcePin.setNoConnect({
-      projectId: projInfo.uuid,
-      schematicName: schMeta.name,
-      pageName: pageMeta.name,
-      primitiveId: nc.primitiveId,
-      pinId: nc.pinId,
-      noConnect: true,
-    });
-  }
-  await sleep(1500);
-}
-phase = "schSave";
-await eda.sch_Document.save();
-await sleep(400);
-
-// ==================== 2. IMPORT TO PCB PHASE ====================
+// ==================== 2. IMPORT TO PCB & STACKUP PHASE ====================
 phase = "pcbImport";
 await openDoc(cfg.pcb);
+if (cfg.copperLayers === 4) {
+  phase = "set4Layers";
+  await eda.pcb_Layer.setTheNumberOfCopperLayers(4);
+  await sleep(300);
+}
 const imported = await eda.pcb_Document.importChanges(cfg.schematic, true);
 await sleep(800);
 
@@ -203,14 +231,27 @@ for (const place of cfg.pcbPlacements) {
   });
 }
 
-// ==================== 3. BOARD OUTLINE (Layer 11) ====================
+// ==================== 3. BOARD OUTLINE (Layer 11) + 4x M3 MOUNTING HOLES ====================
 phase = "boardOutline";
 const [bx0, by0, bx1, by1] = cfg.boardRect;
 const outlinePoly = eda.pcb_MathPolygon.createPolygon([bx0, by0, "L", bx1, by0, bx1, by1, bx0, by1, bx0, by0]);
 await eda.pcb_PrimitivePolyline.create("", 11, outlinePoly, 10);
 
-// ==================== 4. HV-CHANNEL CLEAN ROUTING (L1=H, L2=V) ====================
-// Re-read exact live pad positions for all non-GND multi-pin nets
+phase = "m3Holes";
+const m3Inset = 180;
+const m3Coords = [
+  ["M1", bx0 + m3Inset, by0 + m3Inset],
+  ["M2", bx1 - m3Inset, by0 + m3Inset],
+  ["M3", bx0 + m3Inset, by1 - m3Inset],
+  ["M4", bx1 - m3Inset, by1 - m3Inset],
+];
+for (const [mName, mx, my] of m3Coords) {
+  // 3.2 mm (126 mil) unplated M3 mounting hole with 190 mil outer courtyard ring
+  await eda.pcb_PrimitivePad.create(12, mName, mx, my, 0, ["ELLIPSE", 190, 190], "", ["ROUND", 126], 0, 0, 0, false, 0);
+}
+
+// ==================== 4. 45-DEGREE CHAMFERED HV ROUTING + PLANE FANOUT ====================
+// On 4-layer boards: L15=GND plane, L16=3V3 plane (only signal nets need explicit HV trunks; SMD 3V3/GND fan out straight to planes!)
 const netPads = {};
 for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
   const ref = c.getState_Designator();
@@ -218,12 +259,12 @@ for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
   for (const p of pins) {
     const net = p.getState_Net();
     if (!net || net === "GND") continue;
+    if (cfg.copperLayers === 4 && net === "3V3") continue; // Handled cleanly by Inner2 (L16) solid 3V3 plane!
     if (!netPads[net]) netPads[net] = [];
     netPads[net].push({ ref, pin: String(p.getState_PadNumber()), x: p.getState_X(), y: p.getState_Y(), layer: p.getState_Layer() });
   }
 }
 
-// Allocate dedicated non-overlapping vertical trunk X columns (L2) in left/right routing corridors
 let leftColX = cfg.leftCorridorX;
 let rightColX = cfg.rightCorridorX;
 const routedNets = [];
@@ -239,6 +280,25 @@ async function addSpacedVia(net, vx, vy) {
   const rec = { net, x: vx, y: vy };
   placedVias.push(rec);
   return rec;
+}
+
+// Helper: draw a clean 45-degree chamfered Manhattan connection from (x1,y1) -> (x2,y2) on layer
+async function drawChamferedL(net, layer, x1, y1, x2, y2, width) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+  if (Math.abs(dx) < 0.5 || Math.abs(dy) < 0.5) {
+    await eda.pcb_PrimitiveLine.create(net, layer, x1, y1, x2, y2, width);
+    return;
+  }
+  const ch = Math.min(18, Math.abs(dx) * 0.4, Math.abs(dy) * 0.4);
+  const sx = dx > 0 ? 1 : -1;
+  const sy = dy > 0 ? 1 : -1;
+  const cornerX = x2 - sx * ch;
+  const cornerY = y1 + sy * ch;
+  await eda.pcb_PrimitiveLine.create(net, layer, x1, y1, cornerX, y1, width);
+  await eda.pcb_PrimitiveLine.create(net, layer, cornerX, y1, x2, cornerY, width);
+  await eda.pcb_PrimitiveLine.create(net, layer, x2, cornerY, x2, y2, width);
 }
 
 for (const net of Object.keys(netPads).sort()) {
@@ -258,18 +318,11 @@ for (const net of Object.keys(netPads).sort()) {
   const sortedPts = [...pts].sort((a, b) => a.y - b.y);
   const viaYs = [];
 
-  // Horizontal spurs on Top Layer (1) + spaced 12/20 mil vias (reuse existing same-net via if |dy| < 26 mil)
   for (const pt of sortedPts) {
     const chosen = await addSpacedVia(net, trunkX, pt.y);
     viaYs.push(chosen.y);
-    if (Math.abs(pt.x - chosen.x) > 0.5) {
-      await eda.pcb_PrimitiveLine.create(net, 1, pt.x, pt.y, chosen.x, pt.y, lineW);
-    }
-    if (Math.abs(pt.y - chosen.y) > 0.5) {
-      await eda.pcb_PrimitiveLine.create(net, 1, chosen.x, pt.y, chosen.x, chosen.y, lineW);
-    }
+    await drawChamferedL(net, 1, pt.x, pt.y, chosen.x, chosen.y, lineW);
   }
-  // Vertical trunk on Bottom Layer (2) spanning all placed vias for this net
   const yMin = Math.min(...viaYs);
   const yMax = Math.max(...viaYs);
   if (Math.abs(yMax - yMin) > 0.5) {
@@ -278,35 +331,58 @@ for (const net of Object.keys(netPads).sort()) {
   routedNets.push({ net, pads: pts.length, trunkX, width: lineW });
 }
 
-// Stitch Top-only SMD GND pads straight down to the continuous Bottom GND pour (prevents split Top-pour ratlines)
-phase = "gndStitch";
+// Fan out Top-only SMD GND & (on 4-layer) 3V3 pads directly into inner/bottom planes with 12/20 mil vias!
+phase = "planeFanout";
 for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
   const pins = (await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(c.getState_PrimitiveId())) || [];
   for (const p of pins) {
-    if (p.getState_Net() === "GND" && p.getState_Layer() === 1) {
+    const net = p.getState_Net();
+    if (p.getState_Layer() === 1 && (net === "GND" || (cfg.copperLayers === 4 && net === "3V3"))) {
       const px = p.getState_X();
       const py = p.getState_Y();
-      const vx = px;
-      const vy = py - 55;
-      phase = `gndStitchLine:${c.getState_Designator()}`;
-      await eda.pcb_PrimitiveLine.create("GND", 1, px, py, vx, vy, 12);
-      await addSpacedVia("GND", vx, vy);
+      const vy = net === "GND" ? py - 55 : py + 55;
+      phase = `fanout:${c.getState_Designator()}:${net}`;
+      await eda.pcb_PrimitiveLine.create(net, 1, px, py, px, vy, 12);
+      await addSpacedVia(net, px, vy);
     }
   }
 }
 
-// 4 corner GND stitching vias linking Top & Bottom pours
+// Perimeter GND stitching vias (offset well clear of M3 mounting holes!)
 phase = "cornerVias";
-for (const [sx, sy] of [[bx0 + 80, by0 + 80], [bx1 - 80, by0 + 80], [bx0 + 80, by1 - 80], [bx1 - 80, by1 - 80]]) {
+for (const [sx, sy] of [[bx0 + 360, by0 + 140], [bx1 - 360, by0 + 140], [bx0 + 360, by1 - 140], [bx1 - 360, by1 - 140]]) {
   await addSpacedVia("GND", sx, sy);
 }
 
-// ==================== 5. GND COPPER POURS (L1 & L2) ====================
+// ==================== 5. 4-LAYER / 2-LAYER SOLID COPPER POURS ====================
 phase = "gndPour";
 const pourPoly = eda.pcb_MathPolygon.createPolygon([bx0 + 25, by0 + 25, "L", bx1 - 25, by0 + 25, bx1 - 25, by1 - 25, bx0 + 25, by1 - 25, bx0 + 25, by0 + 25]);
-await eda.pcb_PrimitivePour.create("GND", 2, pourPoly, undefined, false, "POUR_GND_BOT", 1, 10, false);
-await eda.pcb_PrimitivePour.create("GND", 1, pourPoly, undefined, false, "POUR_GND_TOP", 2, 10, false);
+if (cfg.copperLayers === 4) {
+  await eda.pcb_PrimitivePour.create("GND", 15, pourPoly, undefined, false, "PLANE_GND_L15", 1, 10, false);
+  await eda.pcb_PrimitivePour.create("3V3", 16, pourPoly, undefined, false, "PLANE_3V3_L16", 2, 10, false);
+  await eda.pcb_PrimitivePour.create("GND", 2, pourPoly, undefined, false, "POUR_GND_BOT", 3, 10, false);
+  await eda.pcb_PrimitivePour.create("GND", 1, pourPoly, undefined, false, "POUR_GND_TOP", 4, 10, false);
+} else {
+  await eda.pcb_PrimitivePour.create("GND", 2, pourPoly, undefined, false, "POUR_GND_BOT", 1, 10, false);
+  await eda.pcb_PrimitivePour.create("GND", 1, pourPoly, undefined, false, "POUR_GND_TOP", 2, 10, false);
+}
 await eda.pcb_PrimitivePour.rebuildAllCopperRegions();
+
+// ==================== 6. ANTI-REVERSE SILKSCREEN + AUTO-CLEAR OVERLAPS ====================
+phase = "antiReverseSilk";
+if (cfg.projBox) {
+  const [px0, py0, px1, py1] = cfg.projBox;
+  // Core-board footprint courtyard outline on TopSilk (Layer 3)
+  const coreSilkPoly = eda.pcb_MathPolygon.createPolygon([px0, py0, "L", px1, py0, px1, py1, px0, py1, px0, py0]);
+  await eda.pcb_PrimitivePolyline.create("", 3, coreSilkPoly, 6);
+  // Anti-reverse USB direction & Pin-1 markers safely clear of pads
+  const usbLabelY = cfg.usbEdge === "south" ? py0 - 110 : py1 + 60;
+  const usbText = `USB SIDE (${(cfg.usbEdge || "NORTH").toUpperCase()}) - DO NOT REVERSE`;
+  await eda.pcb_PrimitiveString.create(3, (px0 + px1) / 2 - 420, usbLabelY, usbText, "default", 45, 6, 3, 0, false, 0, false, false);
+  await eda.pcb_PrimitiveString.create(3, px0 - 180, py1 - 60, "PIN1", "default", 40, 6, 3, 0, false, 0, false, false);
+}
+const titleText = `DUPONTZERO ${cfg.caseId.toUpperCase()} ${cfg.copperLayers}L V1.0`;
+await eda.pcb_PrimitiveString.create(3, bx0 + 480, by0 + 70, titleText, "default", 50, 7, 3, 0, false, 0, false, false);
 
 // ==================== 6. AUTO-FIX SILKSCREEN OVER PADS ====================
 const allPadsNow = [];
@@ -416,10 +492,10 @@ def build_and_verify_case(case_file: Path, out_dir: Path | None = None, eda_exe:
         if p["signal"] in active_core_nets:
             hdr_pin_nets[hdr][p["pin"]] = active_core_nets[p["signal"]]
 
-    # 4. Prepare schematic parts (all neatly inside A4 sheet x∈[150,950], y∈[150,620]) & PCB placements outside keepouts
+    # 4. Prepare multi-page modular schematic parts (Page 1: Core mating & power; Page 2: Peripherals & pull-ups)
     sch_parts: list[dict[str, Any]] = [
-        {"ref": "H_LEFT", **socket_part, "schX": 200, "schY": 420, "pinNets": hdr_pin_nets["H_LEFT"]},
-        {"ref": "H_RIGHT", **socket_part, "schX": 430, "schY": 420, "pinNets": hdr_pin_nets["H_RIGHT"]},
+        {"ref": "H_LEFT", "page": 1, **socket_part, "schX": 260, "schY": 420, "pinNets": hdr_pin_nets["H_LEFT"]},
+        {"ref": "H_RIGHT", "page": 1, **socket_part, "schX": 580, "schY": 420, "pinNets": hdr_pin_nets["H_RIGHT"]},
     ]
     pcb_placements: list[dict[str, Any]] = []
     placed_for_interference: list[dict[str, Any]] = []
@@ -433,7 +509,7 @@ def build_and_verify_case(case_file: Path, out_dir: Path | None = None, eda_exe:
     for idx, mod in enumerate(case_cfg["modules"]):
         hdr_part, pnets = _module_connector_and_pins(mod, orch["connections"])
         ref = mod.get("ref", f"J{idx + 1}")
-        sch_parts.append({"ref": ref, **hdr_part, "schX": 680 + (idx % 2) * 200, "schY": 560 - (idx // 2) * 190, "pinNets": pnets})
+        sch_parts.append({"ref": ref, "page": 2, **hdr_part, "schX": 260 + (idx % 2) * 320, "schY": 560 - (idx // 2) * 200, "pinNets": pnets})
         if idx % 2 == 0:
             px, py = left_wing_x, left_y
             left_y -= 650.0
@@ -443,15 +519,15 @@ def build_and_verify_case(case_file: Path, out_dir: Path | None = None, eda_exe:
         pcb_placements.append({"ref": ref, "x": px, "y": py, "rot": 0})
         placed_for_interference.append({"ref": ref, "x_mil": px, "y_mil": py, "height_mm": 8.5, "layer": mated["carrier_layer"]})
 
-    # Add onboard verified I2C pull-ups & decoupling caps cleanly inside A4 sheet & lower wings
+    # Add onboard verified I2C pull-ups (Page 2) & bulk decoupling cap (Page 1)
     has_i2c = any(m["type"].upper() == "I2C" for m in case_cfg["modules"])
     if has_i2c:
-        sch_parts.append({"ref": "R_SCL", **VERIFIED_ONBOARD_PARTS["RES_10K"], "schX": 680, "schY": 190, "pinNets": {"1": "3V3", "2": "I2C1_SCL"}})
-        sch_parts.append({"ref": "R_SDA", **VERIFIED_ONBOARD_PARTS["RES_10K"], "schX": 820, "schY": 190, "pinNets": {"1": "3V3", "2": "I2C1_SDA"}})
+        sch_parts.append({"ref": "R_SCL", "page": 2, **VERIFIED_ONBOARD_PARTS["RES_10K"], "schX": 820, "schY": 520, "pinNets": {"1": "3V3", "2": "I2C1_SCL"}})
+        sch_parts.append({"ref": "R_SDA", "page": 2, **VERIFIED_ONBOARD_PARTS["RES_10K"], "schX": 820, "schY": 340, "pinNets": {"1": "3V3", "2": "I2C1_SDA"}})
         pcb_placements.append({"ref": "R_SCL", "x": right_wing_x, "y": proj["min_y_mil"] + 250.0, "rot": 0})
         pcb_placements.append({"ref": "R_SDA", "x": right_wing_x, "y": proj["min_y_mil"] + 50.0, "rot": 0})
 
-    sch_parts.append({"ref": "C_BULK", **VERIFIED_ONBOARD_PARTS["CAP_10UF"], "schX": 940, "schY": 190, "pinNets": {"1": "3V3", "2": "GND"}})
+    sch_parts.append({"ref": "C_BULK", "page": 1, **VERIFIED_ONBOARD_PARTS["CAP_10UF"], "schX": 840, "schY": 420, "pinNets": {"1": "3V3", "2": "GND"}})
     pcb_placements.append({"ref": "C_BULK", "x": left_wing_x, "y": proj["min_y_mil"] + 150.0, "rot": 0})
 
     # Verify zero mechanical interference before touching EDA
@@ -468,11 +544,13 @@ def build_and_verify_case(case_file: Path, out_dir: Path | None = None, eda_exe:
     sch_uuid = next(iter(idx_data["profile"]["schematics"]))
     sheet_uuid = next(iter(idx_data["profile"]["sheets"]))
 
+    copper_layers = int(case_cfg.get("layers", 4))
+    multi_page = bool(case_cfg.get("multi_page", True))
     board_rect = [
-        round(left_wing_x - 250.0, 1),
-        round(proj["min_y_mil"] - 450.0, 1),
-        round(right_wing_x + 250.0, 1),
-        round(proj["max_y_mil"] + 450.0, 1),
+        round(left_wing_x - 360.0, 1),
+        round(proj["min_y_mil"] - 500.0, 1),
+        round(right_wing_x + 360.0, 1),
+        round(proj["max_y_mil"] + 500.0, 1),
     ]
     exe = find_cli(eda_exe)
     with headless_session(exe, eprj3) as sid:
@@ -481,6 +559,9 @@ def build_and_verify_case(case_file: Path, out_dir: Path | None = None, eda_exe:
             sid,
             JS_BUILD_CARRIER,
             {
+                "caseId": case_id,
+                "copperLayers": copper_layers,
+                "multiPage": multi_page,
                 "pcb": pcb_uuid,
                 "schematic": sch_uuid,
                 "sheet": sheet_uuid,
@@ -488,10 +569,12 @@ def build_and_verify_case(case_file: Path, out_dir: Path | None = None, eda_exe:
                 "lockedHeaderTargets": locked_targets,
                 "pcbPlacements": pcb_placements,
                 "boardRect": board_rect,
+                "projBox": [proj["min_x_mil"], proj["min_y_mil"], proj["max_x_mil"], proj["max_y_mil"]],
+                "usbEdge": spec.usb_edge,
                 "leftCorridorX": round(proj["min_x_mil"] - 120.0, 1),
                 "rightCorridorX": round(proj["max_x_mil"] + 120.0, 1),
             },
-            timeout_sec=180,
+            timeout_sec=200,
         )
 
     # Filter LockGuard to active pins (or full 40/44 header pad coordinates — check ALL header coordinates!)

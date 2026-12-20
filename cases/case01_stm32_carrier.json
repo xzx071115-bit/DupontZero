@@ -1,7 +1,9 @@
 {
   "case_id": "case01_stm32_carrier",
-  "title": "STM32F103C8T6 核心板多外设去杜邦线扩展底板",
+  "title": "STM32F103C8T6 核心板多外设去杜邦线 4 层扩展底板（双页原理图 + 4×M3 + 防插反丝印）",
   "core_board": "STM32F103C8T6_Core_40P",
+  "layers": 4,
+  "multi_page": true,
   "mount": "top_plug",
   "core_origin_mil": [1600.0, 1600.0],
   "modules": [
