@@ -1,0 +1,23 @@
+name: DupontZero CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run deterministic mating, LockGuard, wiring audit, and DFM tests
+        run: python -m dupontzero selftest
+      - name: Verify CLI subcommands and zero third-party dependencies
+        run: |
+          python -m dupontzero --help
+          python -m dupontzero bench --help
+          python -m dupontzero extract-core --help

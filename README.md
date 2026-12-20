@@ -1,8 +1,12 @@
 # 零杜邦 DupontZero：核心板扩展底板 Agent
 
-> 告别杜邦线掉线与镜像插反烧板！基于嘉立创EDA专业版（`.eprj3` + 后台无头 CLI）的核心板扩展底板（Carrier Board / Shield）空间对插生成、指纹锁防漂移与重开级真连通签核 Agent。
+[![DupontZero CI](https://github.com/xzx071115-bit/DupontZero/actions/workflows/ci.yml/badge.svg)](https://github.com/xzx071115-bit/DupontZero/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.10+ Stdlib Only](https://img.shields.io/badge/Python-3.10%2B%20Stdlib%20Only-green.svg)](dupontzero/)
 
-`#嘉立创EDA AI生态热身赛` · **AI Agent 赛道**
+> 告别杜邦线掉线与镜像插反烧板！基于嘉立创EDA专业版（`.eprj3` + 后台无头 CLI）的核心板扩展底板（Carrier Board / Shield）空间对插生成、排母 0.000 mil 指纹锁防漂移、免费 4 层叠层、双页模块化原理图与重开级真连通签核 Agent。
+
+`#嘉立创EDA AI生态热身赛` · **AI Agent 赛道** · **[在线交互展台（开启 GitHub Pages 后直达）](https://xzx071115-bit.github.io/DupontZero/)** · [Case 01 4层报告](docs/case01_report.html) · [Case 02 反插回滚实证](docs/case02_report.html) · [Case 03 ESP32-S3 4层报告](docs/case03_report.html)
 
 ---
 
@@ -22,10 +26,13 @@
 
 | 模块 | 源码位置 | 核心职责 |
 |---|---|---|
-| **CLI 无头会话底座** | `dupontzero/eda_cli.py` | 自动定位本机 `lceda-pro.exe`，管理私有副本、`open --headless`、`invoke`、`format validate` 与异常清理 |
-| **空间对插与指纹锁** | `dupontzero/mate_solver.py` | 解析核心板 `.eprj3` 或标准契约，执行顶/底叠插刚体镜像变换（`0.00 mil` 精度），生成投影限高/USB 朝向禁布区与排母几何指纹锁（`Lock Guard`），越界挪动立即拦截 |
-| **去杜邦线引脚编排器** | `dupontzero/pin_orchestrator.py` | 解析外设模块与杜邦线需求，由电气规则引擎约束 LLM 完成无冲突分配、`TX/RX` 自动交叉、I2C 上拉补齐、供电预算核算与外围电路板载化 |
-| **重开级真连通与 DFM 网关** | `dupontzero/true_gate.py` | 基于 `getState_Pad` 与挖槽/孔距余量建模，自动重排压阻焊开窗丝印；强制“启动飞线引擎→等 `active`→分页拉全”与“重铺→保存→新会话重开比对填充几何”，显式区分软件核验与待样机实测项 |
+| **CLI 无头会话底座** | `dupontzero/eda_cli.py` | 自动定位本机 `lceda-pro.exe`，管理私有副本、`open --headless`、`invoke`、`format validate --lenient true` 与异常清理 |
+| **跨工程核心板解析器** | `dupontzero/core_extractor.py` | 纯离线解析任意外部核心板 `.eprj3`/`.epcb2`，提取排针物理坐标、板框包络、USB 朝向与安装孔 |
+| **空间对插与指纹锁** | `dupontzero/mate_solver.py` | 执行顶/底叠插刚体镜像变换（`0.000 mil` 精度），生成投影限高/USB 朝向禁布区与排母几何指纹锁（`Lock Guard`） |
+| **去杜邦线引脚编排器** | `dupontzero/pin_orchestrator.py` | 解析外设模块与杜邦线需求，由电气规则引擎约束 LLM 完成无冲突分配、`TX/RX` 自动交叉、I2C 上拉补齐与供电预算核算 |
+| **4 层多页成板生成器** | `dupontzero/carrier_builder.py` | 双页模块化原理图（含 `setNoConnect`）、免费 4 层叠层（L15=GND / L16=3V3）、45° 倒角走线、4×M3 安装孔与防插反丝印 |
+| **重开级真连通与 DFM 网关** | `dupontzero/true_gate.py` | 基于 `getState_Pad` 与孔距/差分等宽/丝印建模；强制分页飞线引擎与“重铺→保存→独立新会话重开”实铜几何比对 |
+| **离线 HTML/SVG 报告** | `dupontzero/report_html.py` | 零 CDN 单文件交互显微镜：4 层铜皮切换、焊盘坐标悬停、一键模拟“忘做底插镜像烧板”红线 |
 | **10 家模型统一评测台** | `dupontzero/vendor_bench.py` | 同一版本与同一测试集横评 10 家全球模型厂商，输出可复现兼容性报告 |
 
 ---
@@ -43,8 +50,14 @@ cd DupontZero
 # 1. 检查本机嘉立创EDA专业版后台 CLI 环境（若未在默认路径，可设置 $env:LCEDA_CLI="D:\路径\lceda-pro.exe"）
 python -m dupontzero doctor
 
-# 2. 运行对插几何镜像与排母指纹锁自检
+# 2. 运行对插几何镜像与排母指纹锁自检（无需安装 EDA 也可离线通过）
 python -m dupontzero selftest
+
+# 3. 跨工程直接提取任意外部核心板 .eprj3 排针坐标并生成底插镜像 LockGuard
+python -m dupontzero extract-core path/to/coreboard.eprj3 --mount bottom_plug
+
+# 4. 一键实跑 4 层双页案例并生成离线交互式 HTML/SVG 签核报告
+python -m dupontzero run-case case01_stm32_carrier --html docs/case01_report.html
 ```
 
 ---
