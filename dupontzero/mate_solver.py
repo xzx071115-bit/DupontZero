@@ -273,6 +273,40 @@ def builtin_stm32f103c8t6_bluepill() -> CoreBoardSpec:
     )
 
 
+def builtin_esp32s3_devkitc1() -> CoreBoardSpec:
+    """Standard 44-pin ESP32-S3-DevKitC-1 core board: two 1x22 headers spaced 1000 mil apart, 100 mil pitch, USB South."""
+    left_row = [
+        ("3V3", "3V3"), ("3V3", "3V3"), ("EN", "DEBUG"), ("GPIO4", "3V3"), ("GPIO5", "3V3"),
+        ("GPIO6", "3V3"), ("GPIO7", "3V3"), ("GPIO15", "3V3"), ("GPIO16", "3V3"), ("GPIO17", "3V3"),
+        ("GPIO18", "3V3"), ("GPIO8", "3V3"), ("GPIO3", "STRAP"), ("GPIO46", "STRAP"), ("GPIO9", "3V3"),
+        ("GPIO10", "3V3"), ("GPIO11", "3V3"), ("GPIO12", "3V3"), ("GPIO13", "3V3"), ("GPIO14", "3V3"),
+        ("5V", "5V"), ("GND", "GND"),
+    ]
+    right_row = [
+        ("GND", "GND"), ("GPIO43", "DEBUG"), ("GPIO44", "DEBUG"), ("GPIO1", "ANALOG"), ("GPIO2", "ANALOG"),
+        ("GPIO42", "3V3"), ("GPIO41", "3V3"), ("GPIO40", "3V3"), ("GPIO39", "3V3"), ("GPIO38", "3V3"),
+        ("GPIO37", "STRAP"), ("GPIO36", "STRAP"), ("GPIO35", "STRAP"), ("GPIO0", "STRAP"), ("GPIO45", "STRAP"),
+        ("GPIO48", "3V3"), ("GPIO47", "3V3"), ("GPIO21", "3V3"), ("GPIO20", "DEBUG"), ("GPIO19", "DEBUG"),
+        ("GND", "GND"), ("GND", "GND"),
+    ]
+    pins: list[CorePin] = []
+    for idx, (sig, dom) in enumerate(left_row, start=1):
+        y = 1050.0 - (idx - 1) * 100.0
+        pins.append(CorePin("H_LEFT", str(idx), sig, -500.0, y, dom))
+    for idx, (sig, dom) in enumerate(right_row, start=1):
+        y = 1050.0 - (idx - 1) * 100.0
+        pins.append(CorePin("H_RIGHT", str(idx), sig, 500.0, y, dom))
+    return CoreBoardSpec(
+        name="ESP32S3_DevKitC1_44P",
+        width_mil=1100.0,
+        height_mil=2720.0,
+        usb_edge="south",
+        usb_overhang_mil=350.0,
+        underbody_max_height_mm=6.5,
+        pins=tuple(pins),
+    )
+
+
 def run_selftest() -> dict[str, Any]:
     spec = builtin_stm32f103c8t6_bluepill()
     top = solve_mating(spec, origin_x_mil=1200.0, origin_y_mil=1100.0, rotation_deg=0.0, mount="top_plug")
