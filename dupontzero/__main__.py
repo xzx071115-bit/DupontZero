@@ -7,8 +7,10 @@ from pathlib import Path
 import sys
 
 from .carrier_builder import build_and_verify_case
+from .core_extractor import extract_core_board_spec
 from .eda_cli import doctor
 from .mate_solver import run_selftest as mate_selftest
+from .mate_solver import solve_mating
 from .pin_orchestrator import run_selftest as pin_selftest
 from .true_gate import run_selftest as gate_selftest
 from .true_gate import run_true_gate
@@ -38,6 +40,12 @@ def main(argv: list[str] | None = None) -> int:
     p_bench = sub.add_parser("bench", help="Run standardized 3-task benchmark across configured LLM vendors")
     p_bench.add_argument("--config", type=Path, default=Path("benchmarks/vendors.local.json"), help="Vendor config JSON")
     p_bench.add_argument("--out", type=Path, default=Path("benchmarks/latest_results.json"), help="Output report JSON")
+
+    p_ext = sub.add_parser("extract-core", help="Extract CoreBoardSpec & LockGuard directly from any external .eprj3/.epcb2")
+    p_ext.add_argument("source", type=Path, help="Path to external core-board .eprj3 or .epcb2")
+    p_ext.add_argument("--headers", default=None, help="Optional comma-separated header refs, e.g. H_LEFT,H_RIGHT")
+    p_ext.add_argument("--mount", choices=["top_plug", "bottom_plug"], default="top_plug")
+    p_ext.add_argument("--out", type=Path, default=None, help="Optional JSON output path")
 
     args = parser.parse_args(argv)
     if args.cmd == "doctor":
@@ -77,6 +85,16 @@ def main(argv: list[str] | None = None) -> int:
         summary = run_vendor_benchmark(args.config, out_path=args.out)
         print(json.dumps(summary, ensure_ascii=False, indent=2))
         return 0 if summary["passed_vendor_count"] > 0 else 2
+    if args.cmd == "extract-core":
+        refs = [x.strip() for x in args.headers.split(",")] if args.headers else None
+        spec = extract_core_board_spec(args.source, header_refs=refs)
+        solved = solve_mating(spec, origin_x_mil=1600.0, origin_y_mil=1600.0, mount=args.mount)
+        text = json.dumps(solved, ensure_ascii=False, indent=2)
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(text, encoding="utf-8")
+        print(text)
+        return 0
     return 1
 
 
