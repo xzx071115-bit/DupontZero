@@ -1,0 +1,15 @@
+{
+  "note": "Copy this file to benchmarks/vendors.local.json (gitignored via .env or local env vars) and enable vendors you have keys for. Never commit real API keys!",
+  "vendors": [
+    {"vendor": "Google", "model": "gemini-2.5-flash", "protocol": "gemini", "api_key_env": "GEMINI_API_KEY", "enabled": true},
+    {"vendor": "OpenAI", "model": "gpt-4o-mini", "protocol": "openai_compat", "base_url": "https://api.openai.com/v1", "api_key_env": "OPENAI_API_KEY", "enabled": true},
+    {"vendor": "DeepSeekAI", "model": "deepseek-chat", "protocol": "openai_compat", "base_url": "https://api.deepseek.com/v1", "api_key_env": "DEEPSEEK_API_KEY", "enabled": true},
+    {"vendor": "字节跳动", "model": "doubao-1-5-pro-32k-250115", "protocol": "openai_compat", "base_url": "https://ark.cn-beijing.volces.com/api/v3", "api_key_env": "ARK_API_KEY", "enabled": true},
+    {"vendor": "阿里巴巴", "model": "qwen-plus", "protocol": "openai_compat", "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1", "api_key_env": "DASHSCOPE_API_KEY", "enabled": true},
+    {"vendor": "腾讯", "model": "hunyuan-turbos-latest", "protocol": "openai_compat", "base_url": "https://api.hunyuan.cloud.tencent.com/v1", "api_key_env": "HUNYUAN_API_KEY", "enabled": true},
+    {"vendor": "小米", "model": "mimo-v2-flash", "protocol": "openai_compat", "base_url": "https://api.xiaomimimo.com/v1", "api_key_env": "MIMO_API_KEY", "enabled": true},
+    {"vendor": "Anthropic", "model": "claude-3-5-sonnet-latest", "protocol": "anthropic", "api_key_env": "ANTHROPIC_API_KEY", "enabled": true},
+    {"vendor": "智谱", "model": "glm-4-flash", "protocol": "openai_compat", "base_url": "https://open.bigmodel.cn/api/paas/v4", "api_key_env": "ZHIPU_API_KEY", "enabled": true},
+    {"vendor": "MiniMax", "model": "MiniMax-Text-01", "protocol": "openai_compat", "base_url": "https://api.minimax.chat/v1", "api_key_env": "MINIMAX_API_KEY", "enabled": true}
+  ]
+}

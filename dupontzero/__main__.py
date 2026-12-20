@@ -12,6 +12,7 @@ from .mate_solver import run_selftest as mate_selftest
 from .pin_orchestrator import run_selftest as pin_selftest
 from .true_gate import run_selftest as gate_selftest
 from .true_gate import run_true_gate
+from .vendor_bench import run_vendor_benchmark
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -33,6 +34,10 @@ def main(argv: list[str] | None = None) -> int:
     p_case.add_argument("case", help="Case name (e.g. case01_stm32_carrier) or path to JSON")
     p_case.add_argument("--eda", default=None, help="Explicit path to lceda-pro.exe")
     p_case.add_argument("--out", type=Path, default=None, help="Output work directory")
+
+    p_bench = sub.add_parser("bench", help="Run standardized 3-task benchmark across configured LLM vendors")
+    p_bench.add_argument("--config", type=Path, default=Path("benchmarks/vendors.local.json"), help="Vendor config JSON")
+    p_bench.add_argument("--out", type=Path, default=Path("benchmarks/latest_results.json"), help="Output report JSON")
 
     args = parser.parse_args(argv)
     if args.cmd == "doctor":
@@ -68,6 +73,10 @@ def main(argv: list[str] | None = None) -> int:
             fd = report["fault_injection_demo"]
             ok = ok and fd["fault_A_mirror_swap_blocked"] and fd["fault_D_live_drift_blocked"] and fd["fault_D_rollback_recovered_pass"]
         return 0 if ok else 2
+    if args.cmd == "bench":
+        summary = run_vendor_benchmark(args.config, out_path=args.out)
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return 0 if summary["passed_vendor_count"] > 0 else 2
     return 1
 
 

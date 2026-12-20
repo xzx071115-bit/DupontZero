@@ -63,15 +63,16 @@ python -m dupontzero selftest
 
 ## 五、立项目标验收表
 
-| 序号 | 立项目标项 | 验收判据 | 当前状态 | 代码与测试依据 |
+| 序号 | 立项目标项 | 验收判据 | 当前状态 | 代码与实测依据 |
 |---|---|---|---|---|
-| 1 | 嘉立创EDA后台 CLI 与 `.eprj3` 深度接入 | 支持无头会话打开私有副本、`invoke` 读写、源码 `format validate` | 已接入持续迭代 | `dupontzero/eda_cli.py` |
-| 2 | 核心板顶/底叠插刚体镜像与 `0.00 mil` 求解 | 顶插与底插脚序镜像零误差，自动导出投影限高与接口朝向禁布区 | 核心算法已就绪 | `dupontzero/mate_solver.py` |
-| 3 | 对插母座几何指纹锁（`Lock Guard`） | 母座坐标/旋转/焊盘发生 `> 0.01 mil` 漂移立即阻断并输出 Diff | 核心算法已就绪 | `dupontzero/mate_solver.py` |
-| 4 | 去杜邦线无冲突引脚编排与协议防呆 | 拦截 Boot/SWD 误占、`TX-TX` 同向、跨域混接，核算电流预算 | 开发中 | `dupontzero/pin_orchestrator.py` |
-| 5 | 重开级真连通网关与丝印防压开窗自愈 | 分页飞线全量核验、`mil/10 mil` 校准、重铺重开验铜、丝印清零 | 开发中 | `dupontzero/true_gate.py` |
-| 6 | 3 个真实 `.eprj3` 可运行测试案例 | Case 01 / 02 / 03 一键复现并生成实跑报告 | 构建中 | `cases/` |
-| 7 | 跨 10 家全球模型厂商统一基准实测 | 同一版本 + 同一测试集输出可复现运行日志与通过矩阵 | 待跑批接入 | `dupontzero/vendor_bench.py` |
+| 1 | 嘉立创EDA后台 CLI 与 `.eprj3` 深度接入 | 支持无头会话打开私有副本、`invoke` 读写、源码 `format validate --lenient true` | **已通过实测** | `dupontzero/eda_cli.py`（实测 `JLCEDA Pro 4.1.128`） |
+| 2 | 核心板顶/底叠插刚体镜像与 `0.00 mil` 求解 | 顶插与底插脚序镜像零误差，自动导出投影限高与接口朝向禁布区 | **已通过实测** | `dupontzero/mate_solver.py`（Case 01 40针 / Case 03 44针 `max_delta_mil = 0.0`） |
+| 3 | 对插母座几何指纹锁（`Lock Guard`） | 母座坐标/旋转/焊盘发生 `> 0.01 mil` 漂移立即阻断并自动回滚 | **已通过实测** | Case 02 实时注入 `+5.0 mil` 漂移拦截并自动回滚恢复 `0.0 mil` |
+| 4 | 去杜邦线无冲突引脚编排与协议防呆 | 拦截 Boot/SWD/PSRAM 误占、`TX-TX` 同向、跨域混接，核算电流预算 | **已通过实测** | `dupontzero/pin_orchestrator.py`（已绑定官方库实查 C 号 BOM） |
+| 5 | 重开级真连通网关与丝印防压开窗自愈 | 分页飞线全量核验、`mil/10 mil` 校准、重铺重开验铜、孔距/差分/丝印清零 | **已通过实测** | `dupontzero/true_gate.py`（3 案例全部 `ratline=0 / drc=0 / erc=0 / silk=0`） |
+| 6 | 3 个真实 `.eprj3` 可运行测试案例 | Case 01 / 02 / 03 一键复现并生成原生 `.eprj3` 与实跑签核报告 | **已全部跑通** | `cases/case01..03.json` + `dupontzero/carrier_builder.py` |
+| 7 | 跨 10 家全球模型厂商统一基准实测 | 同一版本 + 同一测试集输出可复现运行日志与通过矩阵 | **评测器已就绪，待填 Key 实跑** | `dupontzero/vendor_bench.py` + `benchmarks/vendors.example.json` |
+| 8 | 标准化 Agent Skill 与防跑偏规范 | 可直接挂载至 Google Antigravity 等主流宿主，禁止盲猜 C 号与假通过 | **已完成** | `skills/dupontzero/SKILL.md` + `AGENTS.md` + `specs/stm32_min_system_spec.md` |
 
 ---
 

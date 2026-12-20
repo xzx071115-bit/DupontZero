@@ -6,3 +6,4 @@ work/
 reports/
 *.tmp
 .eda-*/
+benchmarks/*.local.json
