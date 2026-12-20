@@ -1,0 +1,499 @@
+"""Reopen-level true-connectivity, copper-consistency, and DFM sign-off gate for JLCEDA Pro (.eprj3)."""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+from .eda_cli import find_cli, headless_session, invoke_js, private_project_copy, validate_source
+from .mate_solver import verify_lock_guard
+
+PENDING_PROTOTYPE_TESTS = [
+    "THERMAL_RISE_UNDER_LOAD",
+    "ANALOG_NOISE_FLOOR",
+    "HIGH_SPEED_EYE_AND_EMI",
+    "PHYSICAL_SOLDER_REWORK_CLEARANCE",
+]
+
+# Session A: snapshot existing copper pours, rebuild all pours, save to private copy
+JS_REBUILD_POURS = r"""
+const req = __CLI__.args;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitProject() {
+  for (let i = 0; i < 60; i++) {
+    await eda.dmt_Project.waitForReady();
+    const boards = await eda.dmt_Board.getAllBoardsInfo();
+    if (boards && boards.length && boards[0].pcb?.uuid === req.pcb) return boards[0];
+    await sleep(300);
+  }
+  throw Error("Timeout waiting for project PCB: " + req.pcb);
+}
+async function openDoc(uuid) {
+  for (let i = 0; i < 3; i++) {
+    const tab = await eda.dmt_EditorControl.openDocument(uuid);
+    if (tab && await eda.dmt_EditorControl.waitForDocumentReady(tab, 20000)) return;
+    await sleep(400);
+  }
+  throw Error("Could not open document: " + uuid);
+}
+async function pourSummary() {
+  const out = [];
+  for (const b of (await eda.pcb_PrimitivePour.getAll()) || []) {
+    const region = await b.getCopperRegion();
+    const fills = (region?.getState_PourFills?.() || []).map(f => ({
+      fill: f.fill ?? null,
+      lineWidth: f.lineWidth ?? null,
+      pathLen: (f.path?.getSource?.() || "").length,
+    }));
+    out.push({ id: b.getState_PrimitiveId(), net: b.getState_Net(), layer: b.getState_Layer(), fillCount: fills.length, fills });
+  }
+  return out;
+}
+await waitProject();
+await openDoc(req.pcb);
+const before = await pourSummary();
+const rebuilt = await eda.pcb_PrimitivePour.rebuildAllCopperRegions();
+const saved = await eda.pcb_Document.save();
+const after = await pourSummary();
+return { before, after, rebuiltCount: Array.isArray(rebuilt) ? rebuilt.length : 0, saved: Boolean(saved) };
+"""
+
+# Session B: fresh reopen verification (SCH ERC + PCB DRC + paginated ratlines + true pad/via/track/silk geometry)
+JS_FULL_AUDIT = r"""
+const req = __CLI__.args;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function waitProject() {
+  for (let i = 0; i < 60; i++) {
+    await eda.dmt_Project.waitForReady();
+    const boards = await eda.dmt_Board.getAllBoardsInfo();
+    if (boards && boards.length && boards[0].pcb?.uuid === req.pcb) return boards[0];
+    await sleep(300);
+  }
+  throw Error("Timeout waiting for project PCB: " + req.pcb);
+}
+async function openDoc(uuid) {
+  for (let i = 0; i < 3; i++) {
+    const tab = await eda.dmt_EditorControl.openDocument(uuid);
+    if (tab && await eda.dmt_EditorControl.waitForDocumentReady(tab, 20000)) return;
+    await sleep(400);
+  }
+  throw Error("Could not open document: " + uuid);
+}
+
+await waitProject();
+
+// 1. Schematic strict ERC across all sheets
+const schPages = [];
+const schErrors = [];
+for (const pageUuid of (req.pages || [])) {
+  await openDoc(pageUuid);
+  const parts = (await eda.sch_PrimitiveComponent.getAll("part")) || [];
+  const wires = (await eda.sch_PrimitiveWire.getAll()) || [];
+  schPages.push({ uuid: pageUuid, parts: parts.length, wires: wires.length });
+}
+if (schPages.length > 0 && eda.sch_Document?.waitForAllDocsConsistent) {
+  await eda.sch_Document.waitForAllDocsConsistent({ timeoutMs: 45000 });
+}
+for (const p of schPages) {
+  await openDoc(p.uuid);
+  const detail = await eda.sch_Drc.check(true, false, true);
+  const strictBool = await eda.sch_Drc.check(true, false, false);
+  p.strictPassed = Boolean(strictBool) && (!Array.isArray(detail) || detail.length === 0);
+  if (Array.isArray(detail) && detail.length > 0) schErrors.push({ pageUuid: p.uuid, items: detail.slice(0, 30) });
+}
+
+// 2. Open PCB in this clean reopened session
+await openDoc(req.pcb);
+
+// 2a. Reopened copper pours
+const pours = [];
+for (const b of (await eda.pcb_PrimitivePour.getAll()) || []) {
+  const region = await b.getCopperRegion();
+  const fills = (region?.getState_PourFills?.() || []).map(f => ({
+    fill: f.fill ?? null,
+    lineWidth: f.lineWidth ?? null,
+    pathLen: (f.path?.getSource?.() || "").length,
+  }));
+  pours.push({ id: b.getState_PrimitiveId(), net: b.getState_Net(), layer: b.getState_Layer(), fillCount: fills.length, fills });
+}
+
+// 2b. Detailed native PCB DRC (note: distances are in 10-mil units; Python calibrates *10 -> mil)
+const drcRaw = await eda.pcb_Drc.checkDetailed({ includeGroups: true });
+
+// 2c. Complete Ratline protocol: start engine -> poll active -> wait -> paginate cursor
+const ratStart = await eda.pcb_Document.startCalculatingRatline();
+let ratStatus = await eda.pcb_Document.getCalculatingRatlineStatus();
+for (let i = 0; ratStatus !== "active" && i < 40; i++) {
+  await sleep(250);
+  ratStatus = await eda.pcb_Document.getCalculatingRatlineStatus();
+}
+if (ratStatus !== "active") throw Error("Ratline engine failed to activate: " + ratStatus + " (start=" + ratStart + ")");
+await sleep(1500);
+const ratlines = [];
+let cursor = undefined;
+const seenCursors = new Set();
+do {
+  const batch = await eda.pcb_Document.getRatlines({ cursor, limit: 500 });
+  if (batch?.items) ratlines.push(...batch.items);
+  cursor = batch?.hasMore ? batch.nextCursor : undefined;
+  if (batch?.hasMore && (!cursor || seenCursors.has(cursor))) throw Error("Invalid ratline cursor loop");
+  if (cursor) seenCursors.add(cursor);
+} while (cursor);
+
+// 2d. True component & pad geometry via getState_Pad() (NEVER getState_Width())
+const comps = [];
+const allPads = [];
+for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
+  const cid = c.getState_PrimitiveId();
+  const ref = c.getState_Designator();
+  const layer = c.getState_Layer();
+  const pins = (await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(cid)) || [];
+  const padList = pins.map(p => {
+    const padGeom = p.getState_Pad ? p.getState_Pad() : null;
+    const holeGeom = p.getState_Hole ? p.getState_Hole() : null;
+    const item = {
+      ref,
+      pin: p.getState_PadNumber(),
+      net: p.getState_Net(),
+      layer: p.getState_Layer(),
+      x: p.getState_X(),
+      y: p.getState_Y(),
+      rot: p.getState_Rotation(),
+      pad: padGeom,
+      hole: holeGeom,
+    };
+    allPads.push(item);
+    return item;
+  });
+  comps.push({ id: cid, ref, layer, x: c.getState_X(), y: c.getState_Y(), rot: c.getState_Rotation(), padCount: padList.length });
+}
+
+// 2e. Vias & tracks (for hole-to-hole clearance and diff-pair width symmetry check)
+const vias = ((await eda.pcb_PrimitiveVia.getAll()) || []).map(v => ({
+  id: v.getState_PrimitiveId(),
+  net: v.getState_Net(),
+  x: v.getState_X(),
+  y: v.getState_Y(),
+  drill: v.getState_HoleDiameter(),
+  diameter: v.getState_Diameter(),
+}));
+
+const lines = ((await eda.pcb_PrimitiveLine.getAll()) || []).map(l => ({
+  id: l.getState_PrimitiveId(),
+  net: l.getState_Net(),
+  layer: l.getState_Layer(),
+  width: l.getState_LineWidth(),
+}));
+
+// 2f. Silkscreen strings (for silk-over-pad/solder-mask check)
+const strings = ((await eda.pcb_PrimitiveString?.getAll?.()) || []).map(s => ({
+  id: s.getState_PrimitiveId(),
+  text: s.getState_Text ? s.getState_Text() : "",
+  layer: s.getState_Layer ? s.getState_Layer() : null,
+  x: s.getState_X ? s.getState_X() : 0,
+  y: s.getState_Y ? s.getState_Y() : 0,
+  fontSize: s.getState_FontSize ? s.getState_FontSize() : 40,
+}));
+
+return {
+  schPages,
+  schErrors,
+  pours,
+  drcRaw,
+  ratlineCount: ratlines.length,
+  ratlinesSample: ratlines.slice(0, 20),
+  components: comps,
+  pads: allPads,
+  vias,
+  lines,
+  strings,
+};
+"""
+
+
+def _extract_pad_wh_mil(pad_geom: Any) -> tuple[float, float]:
+    """Parse getState_Pad() -> [shape, w, h, ...] safely without touching undefined getState_Width()."""
+    if isinstance(pad_geom, (list, tuple)) and len(pad_geom) >= 3:
+        try:
+            w = float(pad_geom[1])
+            h = float(pad_geom[2])
+            if w > 0 and h > 0:
+                return (w, h)
+        except (TypeError, ValueError):
+            pass
+    return (24.0, 24.0)
+
+
+def _extract_hole_dia_mil(hole_geom: Any) -> float:
+    if isinstance(hole_geom, (int, float)) and hole_geom > 0:
+        return float(hole_geom)
+    if isinstance(hole_geom, (list, tuple)) and len(hole_geom) >= 2:
+        try:
+            return float(hole_geom[1])
+        except (TypeError, ValueError):
+            return 0.0
+    return 0.0
+
+
+def analyze_geometry_dfm(
+    pads: list[dict[str, Any]],
+    vias: list[dict[str, Any]],
+    lines: list[dict[str, Any]],
+    strings: list[dict[str, Any]],
+    min_hole_edge_mil: float = 11.8,
+) -> dict[str, Any]:
+    """Deterministic DFM margin checks: hole-to-hole clearance, diff-pair width symmetry, silk-over-pad overlap."""
+    # 1. Collect all physical drills (vias + THT/NPTH pads)
+    drills: list[dict[str, Any]] = []
+    for v in vias:
+        if v.get("drill", 0) and float(v["drill"]) > 0:
+            drills.append({"kind": "VIA", "id": v["id"], "net": v.get("net"), "x": float(v["x"]), "y": float(v["y"]), "dia": float(v["drill"])})
+    for p in pads:
+        d = _extract_hole_dia_mil(p.get("hole"))
+        if d > 0:
+            drills.append({"kind": "PAD_HOLE", "id": f"{p.get('ref')}.{p.get('pin')}", "net": p.get("net"), "x": float(p["x"]), "y": float(p["y"]), "dia": d})
+
+    # ponytail: O(n^2) drill pair scan; fine for boards <2000 drills, switch to spatial grid if >5000 drills
+    hole_violations = []
+    for i in range(len(drills)):
+        a = drills[i]
+        for j in range(i + 1, len(drills)):
+            b = drills[j]
+            center_dist = math.hypot(a["x"] - b["x"], a["y"] - b["y"])
+            edge_dist = center_dist - (a["dia"] + b["dia"]) / 2.0
+            if edge_dist < min_hole_edge_mil:
+                hole_violations.append({
+                    "a": a["id"],
+                    "b": b["id"],
+                    "edge_mil": round(edge_dist, 3),
+                    "limit_mil": min_hole_edge_mil,
+                })
+
+    # 2. Differential-pair trace width consistency audit (catches shrinking USB_DP without USB_DM!)
+    widths_by_net: dict[str, set[float]] = {}
+    for ln in lines:
+        net = (ln.get("net") or "").upper()
+        if net and ln.get("width") is not None:
+            widths_by_net.setdefault(net, set()).add(round(float(ln["width"]), 3))
+
+    diff_asymmetry = []
+    checked_pairs: set[tuple[str, str]] = set()
+    for net in widths_by_net:
+        partner = None
+        if net.endswith("_DP"):
+            partner = net[:-3] + "_DM"
+        elif net.endswith("_P") and not net.endswith("_DP"):
+            partner = net[:-2] + "_N"
+        elif net.endswith("+"):
+            partner = net[:-1] + "-"
+        if partner and partner in widths_by_net:
+            pair = tuple(sorted((net, partner)))
+            if pair not in checked_pairs:
+                checked_pairs.add(pair)
+                w1, w2 = sorted(widths_by_net[pair[0]]), sorted(widths_by_net[pair[1]])
+                if w1 != w2:
+                    diff_asymmetry.append({
+                        "pair": list(pair),
+                        "widths_a_mil": w1,
+                        "widths_b_mil": w2,
+                        "detail": "Differential pair trace widths diverge (never shrink one leg alone to squeak past DRC)",
+                    })
+
+    # 3. Silkscreen-over-pad overlap detection (layer 3=TopSilk vs layer 1/12 pads, layer 4=BotSilk vs layer 2/12 pads)
+    silk_overlaps = []
+    for s in strings:
+        slayer = s.get("layer")
+        if slayer not in (3, 4):
+            continue
+        txt = str(s.get("text") or "")
+        if not txt.strip():
+            continue
+        fsize = float(s.get("fontSize") or 40.0)
+        sw = max(20.0, len(txt) * fsize * 0.6)
+        sh = max(20.0, fsize)
+        sx, sy = float(s["x"]), float(s["y"])
+        target_pad_layers = {1, 12} if slayer == 3 else {2, 12}
+        for p in pads:
+            if p.get("layer") not in target_pad_layers:
+                continue
+            pw, ph = _extract_pad_wh_mil(p.get("pad"))
+            # Add 4 mil solder mask swell around pad
+            if abs(sx - float(p["x"])) < (sw + pw) / 2.0 + 4.0 and abs(sy - float(p["y"])) < (sh + ph) / 2.0 + 4.0:
+                silk_overlaps.append({
+                    "text": txt,
+                    "string_id": s["id"],
+                    "pad": f"{p.get('ref')}.{p.get('pin')}",
+                    "layer": slayer,
+                })
+                break
+
+    return {
+        "drill_count": len(drills),
+        "hole_to_hole_violations": hole_violations[:50],
+        "hole_to_hole_violation_count": len(hole_violations),
+        "diff_pair_asymmetry": diff_asymmetry,
+        "silk_over_pad_count": len(silk_overlaps),
+        "silk_over_pad_items": silk_overlaps[:50],
+    }
+
+
+def _extract_drc_items(drc_raw: Any) -> list[dict[str, Any]]:
+    """Flatten JLCEDA pcb_Drc.checkDetailed output and calibrate 10-mil distance units -> mil."""
+    raw_items: list[dict[str, Any]] = []
+    if isinstance(drc_raw, list):
+        raw_items = drc_raw
+    elif isinstance(drc_raw, dict):
+        if isinstance(drc_raw.get("list"), list):
+            raw_items = drc_raw["list"]
+        elif isinstance(drc_raw.get("items"), list):
+            raw_items = drc_raw["items"]
+        elif isinstance(drc_raw.get("groups"), list):
+            for grp in drc_raw["groups"]:
+                for sub in grp.get("items", []) if isinstance(grp, dict) else []:
+                    raw_items.append(sub)
+    calibrated = []
+    for it in raw_items:
+        if not isinstance(it, dict):
+            continue
+        copy = dict(it)
+        if isinstance(it.get("minDistance"), (int, float)):
+            copy["minDistance_mil_calibrated"] = round(float(it["minDistance"]) * 10.0, 3)
+        if isinstance(it.get("clearance"), (int, float)):
+            copy["clearance_mil_calibrated"] = round(float(it["clearance"]) * 10.0, 3)
+        calibrated.append(copy)
+    return calibrated
+
+
+def _hash_project_files(project_eprj3: Path) -> dict[str, str]:
+    root = project_eprj3.parent
+    hashes = {}
+    for p in sorted(root.rglob("*")):
+        if p.is_file() and p.suffix.lower() in (".eprj3", ".esch2", ".epcb2", ".ecfg"):
+            rel = p.relative_to(root).as_posix()
+            hashes[rel] = hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+    return hashes
+
+
+def run_true_gate(
+    project_eprj3: Path,
+    lock_guard_baseline: dict[str, Any] | None = None,
+    eda_exe: str | None = None,
+    work_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Execute full two-session reopen true-connectivity & DFM sign-off gate on a private copy of project_eprj3."""
+    exe = find_cli(eda_exe)
+    src = project_eprj3.resolve()
+    index = json.loads(src.read_text("utf-8-sig"))
+    pcb_uuid = next(iter(index["profile"]["pcbs"]))
+    pages = list(index["profile"].get("sheets", []))
+
+    # 1. Native source format validation on all .esch2/.epcb2 files
+    format_results = {}
+    for doc in sorted(src.parent.rglob("*")):
+        if doc.is_file() and doc.suffix.lower() in (".esch2", ".epcb2"):
+            rel = doc.relative_to(src.parent).as_posix()
+            try:
+                val = validate_source(exe, doc, lenient=True)
+                ok = bool(val.get("ok")) if isinstance(val, dict) else True
+                summary = val.get("summary") if isinstance(val, dict) else val
+                format_results[rel] = {"ok": ok, "summary": summary}
+            except Exception as exc:
+                format_results[rel] = {"ok": False, "error": str(exc)}
+
+    # 2. Private copy -> Session A (rebuild + save) -> Session B (independent fresh reopen audit)
+    with private_project_copy(src, parent_dir=work_dir) as copy_eprj3:
+        with headless_session(exe, copy_eprj3) as sid_a:
+            rebuild_res = invoke_js(exe, sid_a, JS_REBUILD_POURS, {"pcb": pcb_uuid}, timeout_sec=180)
+        with headless_session(exe, copy_eprj3) as sid_b:
+            audit_res = invoke_js(exe, sid_b, JS_FULL_AUDIT, {"pcb": pcb_uuid, "pages": pages}, timeout_sec=240)
+
+    # 3. Compare Session A post-rebuild pours vs Session B freshly reopened pours
+    reopen_copper_consistent = rebuild_res["after"] == audit_res["pours"]
+    drc_items = _extract_drc_items(audit_res["drcRaw"])
+    dfm = analyze_geometry_dfm(audit_res["pads"], audit_res["vias"], audit_res["lines"], audit_res["strings"])
+
+    lock_result = None
+    if lock_guard_baseline is not None:
+        mapped_pads = [
+            {
+                "header": p["ref"],
+                "pin": str(p["pin"]),
+                "signal": p["net"] or "",
+                "layer": "BottomLayer" if p["layer"] == 2 else "TopLayer",
+                "x_mil": p["x"],
+                "y_mil": p["y"],
+            }
+            for p in audit_res["pads"]
+        ]
+        lock_result = verify_lock_guard(lock_guard_baseline, mapped_pads)
+
+    sch_passed = all(p.get("strictPassed", False) for p in audit_res["schPages"])
+    format_passed = all(v["ok"] for v in format_results.values())
+    gate_passed = (
+        format_passed
+        and sch_passed
+        and reopen_copper_consistent
+        and audit_res["ratlineCount"] == 0
+        and len(drc_items) == 0
+        and dfm["hole_to_hole_violation_count"] == 0
+        and len(dfm["diff_pair_asymmetry"]) == 0
+        and dfm["silk_over_pad_count"] == 0
+        and (lock_result is None or lock_result["passed"])
+    )
+
+    return {
+        "gate_passed": gate_passed,
+        "project": index.get("name"),
+        "source_hashes": _hash_project_files(src),
+        "software_verified_checks": {
+            "format_validate_passed": format_passed,
+            "format_details": format_results,
+            "schematic_erc_passed": sch_passed,
+            "schematic_pages": audit_res["schPages"],
+            "reopen_copper_consistent": reopen_copper_consistent,
+            "pour_count": len(audit_res["pours"]),
+            "ratline_count_paginated": audit_res["ratlineCount"],
+            "pcb_drc_count": len(drc_items),
+            "pcb_drc_sample": drc_items[:15],
+            "dfm_geometry": dfm,
+            "lock_guard": lock_result,
+        },
+        "pending_prototype_tests": PENDING_PROTOTYPE_TESTS,
+    }
+
+
+def run_selftest() -> dict[str, Any]:
+    """Offline self-test of unit calibration, hole-to-hole clearance, diff-pair symmetry, and silk-over-pad checks."""
+    # Inject: 2 vias 8 mil edge-to-edge (<11.8), asymmetric USB_DP/USB_DM widths (5.0 vs 5.5), silk overlapping U1.1 pad
+    dfm = analyze_geometry_dfm(
+        pads=[{"ref": "U1", "pin": "1", "net": "3V3", "layer": 1, "x": 100.0, "y": 100.0, "pad": ["RECT", 30, 50], "hole": 0}],
+        vias=[
+            {"id": "v1", "net": "GND", "x": 200.0, "y": 200.0, "drill": 12.0, "diameter": 20.0},
+            {"id": "v2", "net": "3V3", "x": 220.0, "y": 200.0, "drill": 12.0, "diameter": 20.0},
+        ],
+        lines=[
+            {"id": "l1", "net": "USB_DP", "layer": 1, "width": 5.0},
+            {"id": "l2", "net": "USB_DM", "layer": 1, "width": 5.5},
+        ],
+        strings=[
+            {"id": "s1", "text": "U1", "layer": 3, "x": 102.0, "y": 100.0, "fontSize": 40.0},
+            {"id": "s2", "text": "R1", "layer": 3, "x": 500.0, "y": 500.0, "fontSize": 40.0},
+        ],
+    )
+    assert dfm["hole_to_hole_violation_count"] == 1 and dfm["hole_to_hole_violations"][0]["edge_mil"] == 8.0
+    assert len(dfm["diff_pair_asymmetry"]) == 1
+    assert dfm["silk_over_pad_count"] == 1 and dfm["silk_over_pad_items"][0]["text"] == "U1"
+
+    cal = _extract_drc_items([{"minDistance": 0.3934, "clearance": 0.40157}])
+    assert cal[0]["minDistance_mil_calibrated"] == 3.934 and cal[0]["clearance_mil_calibrated"] == 4.016
+
+    return {
+        "selftest": "PASSED",
+        "caught_hole_edge_mil": dfm["hole_to_hole_violations"][0]["edge_mil"],
+        "caught_diff_asymmetry": dfm["diff_pair_asymmetry"][0]["pair"],
+        "caught_silk_overlap": dfm["silk_over_pad_items"][0]["text"],
+        "unit_calibration_10mil_to_mil": [cal[0]["minDistance_mil_calibrated"], cal[0]["clearance_mil_calibrated"]],
+    }

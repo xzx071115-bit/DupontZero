@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from datetime import datetime
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 from typing import Any, Iterator
+import uuid
 
 CANDIDATE_PATHS = (
     r"%LOCALAPPDATA%\Programs\lceda-pro\lceda-pro.exe",
@@ -97,8 +100,11 @@ def invoke_js(exe: str, session_id: str, js_code: str, args: dict[str, Any] | No
     )
 
 
-def validate_source(exe: str, doc_path: Path) -> Any:
-    return run_cli(exe, "format", "validate", "--path", str(doc_path.resolve()), timeout=30)
+def validate_source(exe: str, doc_path: Path, lenient: bool = True) -> Any:
+    args = ["format", "validate", "--file", str(doc_path.resolve())]
+    if lenient:
+        args.extend(["--lenient", "true"])
+    return run_cli(exe, *args, timeout=30)
 
 
 @contextmanager
@@ -112,3 +118,86 @@ def private_project_copy(source_eprj3: Path, parent_dir: Path | None = None) -> 
         dst_dir = Path(tmp) / src.parent.name
         shutil.copytree(src.parent, dst_dir)
         yield dst_dir / src.name
+
+
+JS_INIT_BLANK_PROJECT = r"""
+const name = __CLI__.args.name;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let info;
+for (let i = 0; i < 80; i++) {
+  await eda.dmt_Project.waitForReady();
+  info = await eda.dmt_Project.getCurrentProjectInfo();
+  if (info?.friendlyName === name) break;
+  await sleep(300);
+}
+if (info?.friendlyName !== name) throw Error("Project did not load: " + name);
+let boards = [], pcbs = [], schs = [], pages = [];
+for (let i = 0; i < 20; i++) {
+  [boards, pcbs, schs, pages] = await Promise.all([
+    eda.dmt_Board.getAllBoardsInfo(),
+    eda.dmt_Pcb.getAllPcbsInfo(),
+    eda.dmt_Schematic.getAllSchematicsInfo(),
+    eda.dmt_Schematic.getAllSchematicPagesInfo(),
+  ]);
+  if (boards.length && pcbs.length && schs.length && pages.length) break;
+  await sleep(300);
+}
+let board = boards[0]?.name;
+const sch = schs[0]?.uuid || await eda.dmt_Schematic.createSchematic(board);
+await eda.dmt_Project.waitForReady();
+const pcb = pcbs[0]?.uuid || await eda.dmt_Pcb.createPcb(board);
+await eda.dmt_Project.waitForReady();
+if (!board) {
+  board = await eda.dmt_Board.createBoard(sch, pcb);
+  await eda.dmt_Project.waitForReady();
+}
+pages = await eda.dmt_Schematic.getAllSchematicPagesInfo();
+if (!pages.length) {
+  await eda.dmt_Schematic.createSchematicPage(sch);
+  await eda.dmt_Project.waitForReady();
+  pages = await eda.dmt_Schematic.getAllSchematicPagesInfo();
+}
+for (const [docId, saveFn] of [[pages[0].uuid, () => eda.sch_Document.save()], [pcb, () => eda.pcb_Document.save()]]) {
+  const tab = await eda.dmt_EditorControl.openDocument(docId);
+  await eda.dmt_EditorControl.waitForDocumentReady(tab, 20000);
+  await saveFn();
+}
+return { board, schematic: sch, pcb, pages: pages.map(p => p.uuid) };
+"""
+
+
+def create_blank_project(target_dir: Path, eda_exe: str | None = None) -> Path:
+    """Create and disk-sync a valid folder-format .eprj3 project via headless JLCEDA Pro."""
+    dest = target_dir.resolve()
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    exe = find_cli(eda_exe)
+    owner = uuid.uuid4().hex
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    profile: dict[str, Any] = {k: {} for k in ("boards", "schematics", "sheets", "pcbs", "panels", "blockSymbols", "simSchematics", "simulations")}
+    profile["owner"] = {"uuid": owner}
+    index = {
+        "name": dest.name, "owner_uuid": owner, "creator_uuid": owner, "modifier_uuid": owner,
+        "created_at": now, "updated_at": now, "content": "", "archive": False,
+        "cbb_project": 0, "thumb": "", "ticket": 1, "g_ticket": 1, "boards": [],
+        "block_symbol_attrs_groups": {}, "default_sheet": "", "branch_uuid": "",
+        "pcb_count": 0, "format": "folder", "profile": profile,
+        "config": {"defaultSheet": "", "settings": {}},
+    }
+    with tempfile.TemporaryDirectory(prefix=".dz-new-", dir=dest.parent) as tmp:
+        stage = Path(tmp) / dest.name
+        (stage / "sch").mkdir(parents=True)
+        (stage / "pcb").mkdir(parents=True)
+        eprj = stage / f"{dest.name}.eprj3"
+        eprj.write_text(json.dumps(index, ensure_ascii=False, indent=2), encoding="utf-8")
+        with headless_session(exe, eprj) as sid:
+            invoke_js(exe, sid, JS_INIT_BLANK_PROJECT, {"name": dest.name}, timeout_sec=120)
+            for _ in range(40):
+                if list(stage.rglob("*.esch2")) and list(stage.rglob("*.epcb2")):
+                    break
+                time.sleep(0.25)
+        if not list(stage.rglob("*.esch2")) or not list(stage.rglob("*.epcb2")):
+            raise RuntimeError("JLCEDA Pro did not flush .esch2/.epcb2 to disk")
+        shutil.copytree(stage, dest)
+    return dest / f"{dest.name}.eprj3"

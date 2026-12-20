@@ -1,13 +1,16 @@
-"""CLI entry point: python -m dupontzero [doctor|selftest]."""
+"""CLI entry point: python -m dupontzero [doctor|selftest|true-gate]."""
 from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 import sys
 
 from .eda_cli import doctor
 from .mate_solver import run_selftest as mate_selftest
 from .pin_orchestrator import run_selftest as pin_selftest
+from .true_gate import run_selftest as gate_selftest
+from .true_gate import run_true_gate
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -17,16 +20,37 @@ def main(argv: list[str] | None = None) -> int:
     p_doc = sub.add_parser("doctor", help="Probe local JLCEDA Pro CLI installation and run mode")
     p_doc.add_argument("--eda", default=None, help="Explicit path to lceda-pro.exe")
 
-    sub.add_parser("selftest", help="Run deterministic mating mirror, LockGuard, and wiring audit self-tests")
+    sub.add_parser("selftest", help="Run deterministic mating mirror, LockGuard, wiring audit, and DFM unit tests")
+
+    p_gate = sub.add_parser("true-gate", help="Run two-session reopen true-connectivity & DFM gate on a .eprj3 project")
+    p_gate.add_argument("project", type=Path, help="Path to target .eprj3 file")
+    p_gate.add_argument("--lock", type=Path, default=None, help="Optional LockGuard baseline JSON file")
+    p_gate.add_argument("--eda", default=None, help="Explicit path to lceda-pro.exe")
+    p_gate.add_argument("--out", type=Path, default=None, help="Optional path to save JSON report")
 
     args = parser.parse_args(argv)
     if args.cmd == "doctor":
         print(json.dumps(doctor(args.eda), ensure_ascii=False, indent=2))
         return 0
     if args.cmd == "selftest":
-        out = {"mate_solver": mate_selftest(), "pin_orchestrator": pin_selftest()}
+        out = {
+            "mate_solver": mate_selftest(),
+            "pin_orchestrator": pin_selftest(),
+            "true_gate": gate_selftest(),
+        }
         print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0
+    if args.cmd == "true-gate":
+        lock_data = json.loads(args.lock.read_text("utf-8-sig")) if args.lock else None
+        if isinstance(lock_data, dict) and "lock_guard" in lock_data:
+            lock_data = lock_data["lock_guard"]
+        report = run_true_gate(args.project, lock_guard_baseline=lock_data, eda_exe=args.eda)
+        text = json.dumps(report, ensure_ascii=False, indent=2)
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(text, encoding="utf-8")
+        print(text)
+        return 0 if report["gate_passed"] else 2
     return 1
 
 
