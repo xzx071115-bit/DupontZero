@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sys
 
+from .carrier_builder import build_and_verify_case
 from .eda_cli import doctor
 from .mate_solver import run_selftest as mate_selftest
 from .pin_orchestrator import run_selftest as pin_selftest
@@ -27,6 +28,11 @@ def main(argv: list[str] | None = None) -> int:
     p_gate.add_argument("--lock", type=Path, default=None, help="Optional LockGuard baseline JSON file")
     p_gate.add_argument("--eda", default=None, help="Explicit path to lceda-pro.exe")
     p_gate.add_argument("--out", type=Path, default=None, help="Optional path to save JSON report")
+
+    p_case = sub.add_parser("run-case", help="Build and verify a carrier board .eprj3 from cases/<name>.json")
+    p_case.add_argument("case", help="Case name (e.g. case01_stm32_carrier) or path to JSON")
+    p_case.add_argument("--eda", default=None, help="Explicit path to lceda-pro.exe")
+    p_case.add_argument("--out", type=Path, default=None, help="Output work directory")
 
     args = parser.parse_args(argv)
     if args.cmd == "doctor":
@@ -51,6 +57,17 @@ def main(argv: list[str] | None = None) -> int:
             args.out.write_text(text, encoding="utf-8")
         print(text)
         return 0 if report["gate_passed"] else 2
+    if args.cmd == "run-case":
+        cpath = Path(args.case)
+        if not cpath.is_file():
+            cpath = Path("cases") / (args.case if args.case.endswith(".json") else f"{args.case}.json")
+        report = build_and_verify_case(cpath, out_dir=args.out, eda_exe=args.eda)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        ok = report["true_gate"]["gate_passed"]
+        if report.get("fault_injection_demo"):
+            fd = report["fault_injection_demo"]
+            ok = ok and fd["fault_A_mirror_swap_blocked"] and fd["fault_D_live_drift_blocked"] and fd["fault_D_rollback_recovered_pass"]
+        return 0 if ok else 2
     return 1
 
 

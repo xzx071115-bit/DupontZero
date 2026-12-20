@@ -1,0 +1,12 @@
+{
+  "case_id": "case02_fault_injection",
+  "title": "反插/机械干涉/电气冲突/AI 越界漂移异常拦截与回滚基准",
+  "core_board": "STM32F103C8T6_Core_40P",
+  "mount": "top_plug",
+  "core_origin_mil": [1600.0, 1600.0],
+  "run_fault_injection_demo": true,
+  "modules": [
+    {"ref": "J_OLED", "name": "OLED_096", "type": "I2C", "domain": "3V3", "current_3v3_ma": 25},
+    {"ref": "J_UART", "name": "BT_UART", "type": "UART", "domain": "3V3", "current_3v3_ma": 40}
+  ]
+}

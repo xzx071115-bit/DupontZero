@@ -1,0 +1,13 @@
+{
+  "case_id": "case01_stm32_carrier",
+  "title": "STM32F103C8T6 核心板多外设去杜邦线扩展底板",
+  "core_board": "STM32F103C8T6_Core_40P",
+  "mount": "top_plug",
+  "core_origin_mil": [1600.0, 1600.0],
+  "modules": [
+    {"ref": "J_OLED", "name": "OLED_096", "type": "I2C", "domain": "3V3", "current_3v3_ma": 25},
+    {"ref": "J_IMU", "name": "MPU6050", "type": "I2C", "domain": "3V3", "current_3v3_ma": 5},
+    {"ref": "J_UART", "name": "BT_UART", "type": "UART", "domain": "3V3", "current_3v3_ma": 40},
+    {"ref": "J_ADC", "name": "NTC_ADC", "type": "ADC", "domain": "3V3", "current_3v3_ma": 2}
+  ]
+}

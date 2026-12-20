@@ -1,0 +1,13 @@
+{
+  "case_id": "case03_esp32s3_dock",
+  "title": "ESP32-S3-DevKitC-1 模块化去杜邦线底板（自动避开 Strapping 与 Octal PSRAM）",
+  "core_board": "ESP32S3_DevKitC1_44P",
+  "mount": "top_plug",
+  "core_origin_mil": [1800.0, 1800.0],
+  "modules": [
+    {"ref": "J_OLED", "name": "OLED_096", "type": "I2C", "domain": "3V3", "current_3v3_ma": 25},
+    {"ref": "J_UART", "name": "GPS_UART", "type": "UART", "domain": "3V3", "current_3v3_ma": 35},
+    {"ref": "J_MOTOR", "name": "TB6612_A", "type": "PWM_MOTOR", "domain": "3V3", "current_3v3_ma": 10},
+    {"ref": "J_ADC", "name": "BAT_DIV", "type": "ADC", "domain": "3V3", "current_3v3_ma": 2}
+  ]
+}
