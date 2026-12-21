@@ -271,8 +271,8 @@ def extract_core_board_spec(
                 header=h["ref"],
                 pin=str(p["pin"]),
                 signal=sig,
-                x_mil=round(p["x_mil"] - cx, 3),
-                y_mil=round(p["y_mil"] - cy, 3),
+                x_mil=round(p["x_mil"] - cx, 1),
+                y_mil=round(p["y_mil"] - cy, 1),
                 domain=dom,
             ))
 

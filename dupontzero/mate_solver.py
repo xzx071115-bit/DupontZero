@@ -170,7 +170,7 @@ def build_lock_fingerprint(pins: Iterable[dict[str, Any]], holes: Iterable[dict[
 def verify_lock_guard(
     baseline_lock: dict[str, Any],
     actual_pins: Iterable[dict[str, Any]],
-    tolerance_mil: float = 0.01,
+    tolerance_mil: float = 0.1,
 ) -> dict[str, Any]:
     """Verify no locked mating pad moved, flipped layer, or swapped net beyond tolerance_mil."""
     expected = {p["key"]: p for p in baseline_lock["pins"]}

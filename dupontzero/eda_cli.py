@@ -73,14 +73,34 @@ def headless_session(exe: str, project_eprj3: Path | None = None, timeout: int =
     open_args = ["open", "--headless", "true"]
     if project_eprj3 is not None:
         open_args.extend(["--path", str(project_eprj3.resolve())])
-    sid = run_cli(exe, *open_args, timeout=timeout)["sessionId"]
+    sid = None
+    for attempt in range(2):
+        try:
+            sid = run_cli(exe, *open_args, timeout=timeout)["sessionId"]
+            break
+        except RuntimeError as exc:
+            if "REQUEST_TIMEOUT" not in str(exc) or attempt == 1:
+                raise
+            # Clean up any half-opened headless CLI session for this exact path before retrying
+            target = str(project_eprj3.resolve()) if project_eprj3 else None
+            try:
+                for s in run_cli(exe, "session", "list", timeout=15):
+                    if s.get("origin") == "cli" and s.get("status") == "alive" and (target is None or s.get("path") == target):
+                        run_cli(exe, "session", "abort", "--session", s["sessionId"], timeout=15)
+            except Exception:
+                pass
+            time.sleep(1.5)
+    assert sid is not None
     try:
         yield sid
     finally:
         try:
             run_cli(exe, "session", "close", "--session", sid, "--destroy", "true", timeout=30)
         except Exception:
-            run_cli(exe, "session", "abort", "--session", sid, timeout=15)
+            try:
+                run_cli(exe, "session", "abort", "--session", sid, timeout=15)
+            except Exception:
+                pass
 
 
 def invoke_js(exe: str, session_id: str, js_code: str, args: dict[str, Any] | None = None, timeout_sec: int = 120) -> Any:
