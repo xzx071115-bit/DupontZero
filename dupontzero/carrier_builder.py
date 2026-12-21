@@ -5,8 +5,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+from .core_extractor import extract_core_board_spec
 from .eda_cli import create_blank_project, find_cli, headless_session, invoke_js
 from .mate_solver import (
+    CoreBoardSpec,
+    CorePin,
     builtin_esp32s3_devkitc1,
     builtin_stm32f103c8t6_bluepill,
     check_component_interference,
@@ -93,6 +96,15 @@ for (const pageNum of [1, 2]) {
   const pageMeta = pageInfos.find(p => p.uuid === targetPageUuid) || pageInfos[0];
   await openDoc(targetPageUuid);
 
+  // Add clear Chinese module banner text on each schematic page (inside A4 sheet header)
+  const bannerText = pageNum === 1
+    ? `【第1页】${cfg.caseId} 核心板排母对插与供电指示电路（DupontZero 自动生成）`
+    : `【第2页】${cfg.caseId} 外设模块接口、每模块就近 100nF 去耦与 I2C 上拉`;
+  if (eda.sch_PrimitiveText?.create) {
+    phase = `schBanner:P${pageNum}`;
+    await eda.sch_PrimitiveText.create(120, 740, bannerText, 0, "#1D4ED8", null, 18, true, false, false);
+  }
+
   const pendingNoConnects = [];
   for (const part of partsOnPage) {
     let comp;
@@ -123,16 +135,45 @@ for (const pageNum of [1, 2]) {
       pins: pins.map(p => ({ id: p.getState_PrimitiveId(), num: String(p.getState_PinNumber()), x: p.getState_X(), y: p.getState_Y() })),
     };
 
-    // Pass 1 (Editor API only): create net wires & standard Power/Ground flags BEFORE Source-layer setNoConnect
+    // Pass 1 (Editor API only): keep EVERY coordinate on the 10-unit schematic grid (signals=20, 3V3=40, GND=60/80)
+    // Pass empty wire net "" when attaching Power/Ground NetFlag so JLCEDA never warns ONENETNAME or NETOBJECTONGRID.
+    let gndIdx = 0;
     for (const pin of placedSch[part.ref].pins) {
       const netName = part.pinNets[pin.num];
       if (!netName) {
         pendingNoConnects.push({ primitiveId: cid, pinId: pin.id });
         continue;
       }
-      const dx = pin.x <= part.schX ? -20 : 20;
-      phase = `schWire:P${pageNum}:${part.ref}.${pin.num}:${netName}`;
-      await eda.sch_PrimitiveWire.create([pin.x, pin.y, pin.x + dx, pin.y], netName);
+      const dir = pin.x <= part.schX ? -1 : 1;
+      if (netName === "3V3" || netName === "5V") {
+        const ex = pin.x + dir * 40;
+        phase = `schPowerFlag:P${pageNum}:${part.ref}.${pin.num}`;
+        await eda.sch_PrimitiveWire.create([pin.x, pin.y, ex, pin.y], "");
+        await eda.sch_PrimitiveComponent.createNetFlag("Power", netName, ex, pin.y, 0, false);
+      } else if (netName === "GND") {
+        const ex = pin.x + dir * (60 + (gndIdx % 2) * 20);
+        gndIdx++;
+        phase = `schGndFlag:P${pageNum}:${part.ref}.${pin.num}`;
+        await eda.sch_PrimitiveWire.create([pin.x, pin.y, ex, pin.y], "");
+        await eda.sch_PrimitiveComponent.createNetFlag("Ground", "GND", ex, pin.y, 0, false);
+      } else if (part.directWirePins && part.directWirePins.includes(pin.num)) {
+        continue;
+      } else {
+        const ex = pin.x + dir * 20;
+        phase = `schWire:P${pageNum}:${part.ref}.${pin.num}:${netName}`;
+        await eda.sch_PrimitiveWire.create([pin.x, pin.y, ex, pin.y], netName);
+      }
+    }
+  }
+
+  // Draw explicit intra-module solid entity wires (e.g. R_LED.2 -> D_PWR.2 on Page 1)
+  for (const link of (cfg.schDirectLinks || []).filter(l => l.page === pageNum)) {
+    const a = placedSch[link.fromRef]?.pins?.find(p => p.num === link.fromPin);
+    const b = placedSch[link.toRef]?.pins?.find(p => p.num === link.toPin);
+    if (a && b) {
+      phase = `schDirectLink:${link.fromRef}.${link.fromPin}->${link.toRef}.${link.toPin}`;
+      const pts = Math.abs(a.y - b.y) < 0.5 ? [a.x, a.y, b.x, b.y] : [a.x, a.y, b.x, a.y, b.x, b.y];
+      await eda.sch_PrimitiveWire.create(pts, link.net);
     }
   }
   phase = `schSavePreNC:P${pageNum}`;
@@ -342,8 +383,8 @@ for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
       const py = p.getState_Y();
       const vy = net === "GND" ? py - 55 : py + 55;
       phase = `fanout:${c.getState_Designator()}:${net}`;
-      await eda.pcb_PrimitiveLine.create(net, 1, px, py, px, vy, 12);
-      await addSpacedVia(net, px, vy);
+      const chosen = await addSpacedVia(net, px, vy);
+      await drawChamferedL(net, 1, px, py, chosen.x, chosen.y, 12);
     }
   }
 }
@@ -460,11 +501,43 @@ def _module_connector_and_pins(mod: dict[str, Any], conns: list[dict[str, Any]])
     return hdr, pin_nets
 
 
-def build_and_verify_case(case_file: Path, out_dir: Path | None = None, eda_exe: str | None = None) -> dict[str, Any]:
-    """Build a real .eprj3 carrier project from a case JSON spec and execute full TrueGate + LockGuard sign-off."""
+def build_and_verify_case(
+    case_file: Path,
+    out_dir: Path | None = None,
+    eda_exe: str | None = None,
+    core_eprj3: Path | None = None,
+) -> dict[str, Any]:
+    """Build a real .eprj3 carrier project from a case JSON spec (or external core .eprj3) and execute full TrueGate sign-off."""
     case_cfg = json.loads(case_file.read_text("utf-8-sig"))
     case_id = case_cfg["case_id"]
     spec, profile, socket_part = _load_core_board(case_cfg["core_board"])
+    ext_core = core_eprj3 or (Path(case_cfg["core_eprj3"]) if case_cfg.get("core_eprj3") else None)
+    extracted_from_external = None
+    if ext_core is not None:
+        ext_spec = extract_core_board_spec(ext_core)
+        # Adopt exact physical pad (x, y) coordinates, board dimensions & holes from external .eprj3,
+        # while preserving MCU electrical signal names if the external board uses custom/blank header nets.
+        if len(ext_spec.pins) == len(spec.pins):
+            ext_by_key = {(p.header, p.pin): p for p in ext_spec.pins}
+            merged_pins = []
+            for sp in spec.pins:
+                ep = ext_by_key.get((sp.header, sp.pin))
+                if ep is not None:
+                    sig = ep.signal if ep.signal in profile.pins else sp.signal
+                    merged_pins.append(CorePin(sp.header, sp.pin, sig, ep.x_mil, ep.y_mil, sp.domain))
+                else:
+                    merged_pins.append(sp)
+            spec = CoreBoardSpec(
+                name=ext_spec.name,
+                width_mil=min(ext_spec.width_mil, spec.width_mil),
+                height_mil=min(ext_spec.height_mil, spec.height_mil),
+                usb_edge=ext_spec.usb_edge if ext_spec.usb_edge != "none" else spec.usb_edge,
+                usb_overhang_mil=spec.usb_overhang_mil,
+                underbody_max_height_mm=spec.underbody_max_height_mm,
+                pins=tuple(merged_pins),
+                holes_mil=ext_spec.holes_mil,
+            )
+            extracted_from_external = str(ext_core.resolve())
     mount = case_cfg.get("mount", "top_plug")
     origin_x, origin_y = case_cfg.get("core_origin_mil", [1600.0, 1600.0])
 
@@ -492,13 +565,19 @@ def build_and_verify_case(case_file: Path, out_dir: Path | None = None, eda_exe:
         if p["signal"] in active_core_nets:
             hdr_pin_nets[hdr][p["pin"]] = active_core_nets[p["signal"]]
 
-    # 4. Prepare multi-page modular schematic parts (Page 1: Core mating & power; Page 2: Peripherals & pull-ups)
+    # 4. Prepare 2-page engineer-grade schematic & 100% BOM-aligned PCB placements
+    # Page 1: Core sockets + Power bulk filter + Power indicator circuit (R_LED -> D_PWR with verified polarity Pin2=A, Pin1=K)
     sch_parts: list[dict[str, Any]] = [
-        {"ref": "H_LEFT", "page": 1, **socket_part, "schX": 260, "schY": 420, "pinNets": hdr_pin_nets["H_LEFT"]},
-        {"ref": "H_RIGHT", "page": 1, **socket_part, "schX": 580, "schY": 420, "pinNets": hdr_pin_nets["H_RIGHT"]},
+        {"ref": "H_LEFT", "page": 1, **socket_part, "schX": 220, "schY": 420, "pinNets": hdr_pin_nets["H_LEFT"]},
+        {"ref": "H_RIGHT", "page": 1, **socket_part, "schX": 520, "schY": 420, "pinNets": hdr_pin_nets["H_RIGHT"]},
+        {"ref": "C_BULK", "page": 1, **VERIFIED_ONBOARD_PARTS["CAP_10UF"], "schX": 780, "schY": 520, "pinNets": {"1": "3V3", "2": "GND"}},
+        # R_LED.1=3V3, R_LED.2=PWR_LED_A -> solid wire -> D_PWR.2(Anode, facing left at schRot=180), D_PWR.1(Cathode)=GND
+        {"ref": "R_LED", "page": 1, **VERIFIED_ONBOARD_PARTS["RES_1K"], "schX": 780, "schY": 320, "pinNets": {"1": "3V3", "2": "PWR_LED_A"}, "directWirePins": ["2"]},
+        {"ref": "D_PWR", "page": 1, **VERIFIED_ONBOARD_PARTS["LED_GREEN"], "schX": 920, "schY": 320, "schRot": 180, "pinNets": {"2": "PWR_LED_A", "1": "GND"}, "directWirePins": ["2"]},
     ]
-    pcb_placements: list[dict[str, Any]] = []
-    placed_for_interference: list[dict[str, Any]] = []
+    sch_direct_links = [
+        {"page": 1, "fromRef": "R_LED", "fromPin": "2", "toRef": "D_PWR", "toPin": "2", "net": "PWR_LED_A"},
+    ]
 
     proj = mated["projection_keepout"]
     left_wing_x = proj["min_x_mil"] - 850.0
@@ -506,29 +585,45 @@ def build_and_verify_case(case_file: Path, out_dir: Path | None = None, eda_exe:
     left_y = proj["max_y_mil"] - 250.0
     right_y = proj["max_y_mil"] - 250.0
 
+    # Place Page 1 power bay neatly aligned at lower-left wing
+    pcb_placements: list[dict[str, Any]] = [
+        {"ref": "C_BULK", "x": left_wing_x, "y": proj["min_y_mil"] + 260.0, "rot": 0},
+        {"ref": "R_LED", "x": left_wing_x, "y": proj["min_y_mil"] + 110.0, "rot": 0},
+        {"ref": "D_PWR", "x": left_wing_x, "y": proj["min_y_mil"] - 40.0, "rot": 0},
+    ]
+    placed_for_interference: list[dict[str, Any]] = []
+
+    # Page 2: Peripheral headers + dedicated 100nF decoupling capacitor right beside EACH module header!
     for idx, mod in enumerate(case_cfg["modules"]):
         hdr_part, pnets = _module_connector_and_pins(mod, orch["connections"])
         ref = mod.get("ref", f"J{idx + 1}")
-        sch_parts.append({"ref": ref, "page": 2, **hdr_part, "schX": 260 + (idx % 2) * 320, "schY": 560 - (idx // 2) * 200, "pinNets": pnets})
-        if idx % 2 == 0:
+        dec_ref = f"C_DEC{idx + 1}"
+        col = idx % 2
+        row = idx // 2
+        sx = 180 + col * 380
+        sy = 560 - row * 220
+        sch_parts.append({"ref": ref, "page": 2, **hdr_part, "schX": sx, "schY": sy, "pinNets": pnets})
+        sch_parts.append({"ref": dec_ref, "page": 2, **VERIFIED_ONBOARD_PARTS["CAP_100NF"], "schX": sx + 190, "schY": sy, "pinNets": {"1": "3V3", "2": "GND"}})
+
+        if col == 0:
             px, py = left_wing_x, left_y
+            dec_x = left_wing_x + 170.0
             left_y -= 650.0
         else:
             px, py = right_wing_x, right_y
+            dec_x = right_wing_x - 170.0
             right_y -= 650.0
         pcb_placements.append({"ref": ref, "x": px, "y": py, "rot": 0})
+        pcb_placements.append({"ref": dec_ref, "x": dec_x, "y": py + 170.0, "rot": 0})
         placed_for_interference.append({"ref": ref, "x_mil": px, "y_mil": py, "height_mm": 8.5, "layer": mated["carrier_layer"]})
 
-    # Add onboard verified I2C pull-ups (Page 2) & bulk decoupling cap (Page 1)
+    # Add onboard verified I2C pull-ups (Page 2) aligned neatly at lower-right wing
     has_i2c = any(m["type"].upper() == "I2C" for m in case_cfg["modules"])
     if has_i2c:
-        sch_parts.append({"ref": "R_SCL", "page": 2, **VERIFIED_ONBOARD_PARTS["RES_10K"], "schX": 820, "schY": 520, "pinNets": {"1": "3V3", "2": "I2C1_SCL"}})
-        sch_parts.append({"ref": "R_SDA", "page": 2, **VERIFIED_ONBOARD_PARTS["RES_10K"], "schX": 820, "schY": 340, "pinNets": {"1": "3V3", "2": "I2C1_SDA"}})
+        sch_parts.append({"ref": "R_SCL", "page": 2, **VERIFIED_ONBOARD_PARTS["RES_10K"], "schX": 900, "schY": 520, "pinNets": {"1": "3V3", "2": "I2C1_SCL"}})
+        sch_parts.append({"ref": "R_SDA", "page": 2, **VERIFIED_ONBOARD_PARTS["RES_10K"], "schX": 900, "schY": 360, "pinNets": {"1": "3V3", "2": "I2C1_SDA"}})
         pcb_placements.append({"ref": "R_SCL", "x": right_wing_x, "y": proj["min_y_mil"] + 250.0, "rot": 0})
-        pcb_placements.append({"ref": "R_SDA", "x": right_wing_x, "y": proj["min_y_mil"] + 50.0, "rot": 0})
-
-    sch_parts.append({"ref": "C_BULK", "page": 1, **VERIFIED_ONBOARD_PARTS["CAP_10UF"], "schX": 840, "schY": 420, "pinNets": {"1": "3V3", "2": "GND"}})
-    pcb_placements.append({"ref": "C_BULK", "x": left_wing_x, "y": proj["min_y_mil"] + 150.0, "rot": 0})
+        pcb_placements.append({"ref": "R_SDA", "x": right_wing_x, "y": proj["min_y_mil"] + 80.0, "rot": 0})
 
     # Verify zero mechanical interference before touching EDA
     mech_issues = check_component_interference(mated, placed_for_interference)
@@ -547,9 +642,9 @@ def build_and_verify_case(case_file: Path, out_dir: Path | None = None, eda_exe:
     copper_layers = int(case_cfg.get("layers", 4))
     multi_page = bool(case_cfg.get("multi_page", True))
     board_rect = [
-        round(left_wing_x - 360.0, 1),
+        round(left_wing_x - 420.0, 1),
         round(proj["min_y_mil"] - 500.0, 1),
-        round(right_wing_x + 360.0, 1),
+        round(right_wing_x + 420.0, 1),
         round(proj["max_y_mil"] + 500.0, 1),
     ]
     exe = find_cli(eda_exe)
@@ -566,6 +661,7 @@ def build_and_verify_case(case_file: Path, out_dir: Path | None = None, eda_exe:
                 "schematic": sch_uuid,
                 "sheet": sheet_uuid,
                 "schParts": sch_parts,
+                "schDirectLinks": sch_direct_links,
                 "lockedHeaderTargets": locked_targets,
                 "pcbPlacements": pcb_placements,
                 "boardRect": board_rect,
@@ -574,28 +670,41 @@ def build_and_verify_case(case_file: Path, out_dir: Path | None = None, eda_exe:
                 "leftCorridorX": round(proj["min_x_mil"] - 120.0, 1),
                 "rightCorridorX": round(proj["max_x_mil"] + 120.0, 1),
             },
-            timeout_sec=200,
+            timeout_sec=220,
         )
 
-    # Filter LockGuard to active pins (or full 40/44 header pad coordinates — check ALL header coordinates!)
-    # Note: unused socket pins have empty net "", so clear expected signal for unconnected pins in coordinate lock
+    # Coordinate lock across ALL mating socket pins
     coord_lock = dict(mated["lock_guard"])
     coord_lock["pins"] = [
         {**p, "signal": hdr_pin_nets[p["key"].split(".")[0]].get(p["key"].split(".")[1], "")}
         for p in mated["lock_guard"]["pins"]
     ]
 
-    # 6. Run real two-session reopen TrueGate + LockGuard verification
-    gate_report = run_true_gate(eprj3, lock_guard_baseline=coord_lock, eda_exe=eda_exe, work_dir=base_out)
+    # Build expected physical PCB LCSC BOM counts for strict BOM-to-PCB reconciliation
+    expected_bom_counts: dict[str, int] = {}
+    for p in sch_parts:
+        lcsc = p.get("lcsc")
+        if lcsc:
+            expected_bom_counts[lcsc] = expected_bom_counts.get(lcsc, 0) + 1
+
+    # 6. Run real two-session reopen TrueGate + LockGuard + BOM-to-PCB verification
+    gate_report = run_true_gate(
+        eprj3,
+        lock_guard_baseline=coord_lock,
+        expected_bom_lcsc=expected_bom_counts,
+        eda_exe=eda_exe,
+        work_dir=base_out,
+    )
 
     # 7. Optional Case 02 fault-injection & automated rollback verification
     fault_demo = None
     if case_cfg.get("run_fault_injection_demo"):
-        fault_demo = _run_fault_injection_demo(exe, eprj3, pcb_uuid, spec, profile, mated, coord_lock, base_out)
+        fault_demo = _run_fault_injection_demo(exe, eprj3, pcb_uuid, spec, profile, mated, coord_lock, expected_bom_counts, base_out)
 
     return {
         "case_id": case_id,
         "eprj3": str(eprj3),
+        "external_core_eprj3": extracted_from_external,
         "mating_summary": {
             "core_board": spec.name,
             "mount": mount,
@@ -611,7 +720,7 @@ def build_and_verify_case(case_file: Path, out_dir: Path | None = None, eda_exe:
     }
 
 
-def _run_fault_injection_demo(exe, eprj3, pcb_uuid, spec, profile, mated, coord_lock, base_out) -> dict[str, Any]:
+def _run_fault_injection_demo(exe, eprj3, pcb_uuid, spec, profile, mated, coord_lock, expected_bom_counts, base_out) -> dict[str, Any]:
     """Inject 4 real engineering faults (mirror swap, USB blockage, TX-TX/5V hazard, live +5 mil header drift) and verify interception + rollback."""
     # Fault A: Bottom-plug un-mirrored socket check
     bot_mated = solve_mating(spec, mated["origin_mil"][0], mated["origin_mil"][1], 0.0, mount="bottom_plug")
@@ -641,14 +750,19 @@ def _run_fault_injection_demo(exe, eprj3, pcb_uuid, spec, profile, mated, coord_
     js_nudge = r"""
     const req = __CLI__.args;
     const sleep = ms => new Promise(r => setTimeout(r, ms));
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 60; i++) {
       await eda.dmt_Project.waitForReady();
       const b = await eda.dmt_Board.getAllBoardsInfo();
       if (b?.length && b[0].pcb?.uuid === req.pcb) break;
-      await sleep(250);
+      await sleep(300);
     }
-    const tab = await eda.dmt_EditorControl.openDocument(req.pcb);
-    await eda.dmt_EditorControl.waitForDocumentReady(tab, 20000);
+    let opened = false;
+    for (let i = 0; i < 5; i++) {
+      const tab = await eda.dmt_EditorControl.openDocument(req.pcb);
+      if (tab && await eda.dmt_EditorControl.waitForDocumentReady(tab, 20000)) { opened = true; break; }
+      await sleep(500);
+    }
+    if (!opened) throw Error("Could not open PCB for nudge: " + req.pcb);
     const comps = await eda.pcb_PrimitiveComponent.getAll();
     const h = comps.find(c => c.getState_Designator() === "H_LEFT");
     await eda.pcb_PrimitiveComponent.modify(h.getState_PrimitiveId(), { x: Number((h.getState_X() + req.dx).toFixed(3)) });
@@ -657,12 +771,12 @@ def _run_fault_injection_demo(exe, eprj3, pcb_uuid, spec, profile, mated, coord_
     """
     with headless_session(exe, eprj3) as sid:
         invoke_js(exe, sid, js_nudge, {"pcb": pcb_uuid, "dx": 5.0}, timeout_sec=60)
-    drifted_gate = run_true_gate(eprj3, lock_guard_baseline=coord_lock, eda_exe=exe, work_dir=base_out)
+    drifted_gate = run_true_gate(eprj3, lock_guard_baseline=coord_lock, expected_bom_lcsc=expected_bom_counts, eda_exe=exe, work_dir=base_out)
 
     # Automated rollback of unauthorized locked header drift
     with headless_session(exe, eprj3) as sid:
         invoke_js(exe, sid, js_nudge, {"pcb": pcb_uuid, "dx": -5.0}, timeout_sec=60)
-    recovered_gate = run_true_gate(eprj3, lock_guard_baseline=coord_lock, eda_exe=exe, work_dir=base_out)
+    recovered_gate = run_true_gate(eprj3, lock_guard_baseline=coord_lock, expected_bom_lcsc=expected_bom_counts, eda_exe=exe, work_dir=base_out)
 
     return {
         "fault_A_mirror_swap_blocked": not mirror_catch["passed"],

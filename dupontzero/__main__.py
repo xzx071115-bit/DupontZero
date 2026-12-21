@@ -35,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_case = sub.add_parser("run-case", help="Build and verify a carrier board .eprj3 from cases/<name>.json")
     p_case.add_argument("case", help="Case name (e.g. case01_stm32_carrier) or path to JSON")
+    p_case.add_argument("--core-eprj3", type=Path, default=None, help="Optional external core-board .eprj3 to extract exact headers from")
     p_case.add_argument("--eda", default=None, help="Explicit path to lceda-pro.exe")
     p_case.add_argument("--out", type=Path, default=None, help="Output work directory")
     p_case.add_argument("--html", type=Path, default=None, help="Optional path to write offline HTML/SVG interactive report")
@@ -76,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
         cpath = Path(args.case)
         if not cpath.is_file():
             cpath = Path("cases") / (args.case if args.case.endswith(".json") else f"{args.case}.json")
-        report = build_and_verify_case(cpath, out_dir=args.out, eda_exe=args.eda)
+        report = build_and_verify_case(cpath, out_dir=args.out, eda_exe=args.eda, core_eprj3=args.core_eprj3)
         if args.html:
             html_path = generate_html_report(report, args.html)
             report["html_report"] = str(html_path)

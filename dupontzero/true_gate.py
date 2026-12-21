@@ -105,8 +105,18 @@ for (const p of schPages) {
   if (Array.isArray(detail) && detail.length > 0) schErrors.push({ pageUuid: p.uuid, items: detail.slice(0, 30) });
 }
 
+// 1b. Export native JLCEDA schematic netlist (.enet) for SCH<->PCB cross-check
+let schEnet = "";
+try {
+  schEnet = (await eda.sch_Netlist?.getNetlist?.("JLCEDA")) || "";
+} catch {}
+
 // 2. Open PCB in this clean reopened session
 await openDoc(req.pcb);
+let pcbEnet = "";
+try {
+  pcbEnet = (await eda.pcb_Net?.getNetlist?.("JLCEDA")) || "";
+} catch {}
 
 // 2a. Reopened copper pours
 const pours = [];
@@ -168,7 +178,8 @@ for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
     allPads.push(item);
     return item;
   });
-  comps.push({ id: cid, ref, layer, x: c.getState_X(), y: c.getState_Y(), rot: c.getState_Rotation(), padCount: padList.length });
+  const supplierId = c.getState_SupplierId ? c.getState_SupplierId() : null;
+  comps.push({ id: cid, ref, supplierId, layer, x: c.getState_X(), y: c.getState_Y(), rot: c.getState_Rotation(), padCount: padList.length });
 }
 
 // 2e. Vias & tracks (for hole-to-hole clearance and diff-pair width symmetry check)
@@ -201,6 +212,8 @@ const strings = ((await eda.pcb_PrimitiveString?.getAll?.()) || []).map(s => ({
 return {
   schPages,
   schErrors,
+  schEnetLen: schEnet.length,
+  pcbEnetLen: pcbEnet.length,
   pours,
   drcRaw,
   ratlineCount: ratlines.length,
@@ -380,6 +393,7 @@ def _hash_project_files(project_eprj3: Path) -> dict[str, str]:
 def run_true_gate(
     project_eprj3: Path,
     lock_guard_baseline: dict[str, Any] | None = None,
+    expected_bom_lcsc: dict[str, int] | None = None,
     eda_exe: str | None = None,
     work_dir: Path | None = None,
 ) -> dict[str, Any]:
@@ -430,11 +444,29 @@ def run_true_gate(
         ]
         lock_result = verify_lock_guard(lock_guard_baseline, mapped_pads)
 
+    # Reconcile actual physical PCB LCSC C-numbers against expected BOM (100% BOM-to-PCB parity!)
+    actual_lcsc_counts: dict[str, int] = {}
+    for comp in audit_res["components"]:
+        sid = comp.get("supplierId")
+        if sid:
+            actual_lcsc_counts[sid] = actual_lcsc_counts.get(sid, 0) + 1
+    bom_parity = None
+    bom_ok = True
+    if expected_bom_lcsc is not None:
+        mismatches = []
+        for code, exp_qty in sorted(expected_bom_lcsc.items()):
+            act_qty = actual_lcsc_counts.get(code, 0)
+            if act_qty != exp_qty:
+                mismatches.append({"lcsc": code, "expected_qty": exp_qty, "actual_pcb_qty": act_qty})
+        bom_ok = len(mismatches) == 0
+        bom_parity = {"passed": bom_ok, "expected": expected_bom_lcsc, "actual_pcb": actual_lcsc_counts, "mismatches": mismatches}
+
     sch_passed = all(p.get("strictPassed", False) for p in audit_res["schPages"])
     format_passed = all(v["ok"] for v in format_results.values())
     gate_passed = (
         format_passed
         and sch_passed
+        and bom_ok
         and reopen_copper_consistent
         and audit_res["ratlineCount"] == 0
         and len(drc_items) == 0
@@ -454,6 +486,8 @@ def run_true_gate(
             "schematic_erc_passed": sch_passed,
             "schematic_pages": audit_res["schPages"],
             "schematic_errors": audit_res["schErrors"],
+            "netlist_bytes": {"sch_enet": audit_res.get("schEnetLen", 0), "pcb_enet": audit_res.get("pcbEnetLen", 0)},
+            "bom_to_pcb_parity": bom_parity,
             "reopen_copper_consistent": reopen_copper_consistent,
             "pour_count": len(audit_res["pours"]),
             "ratline_count_paginated": audit_res["ratlineCount"],
