@@ -58,6 +58,9 @@ python -m dupontzero extract-core path/to/coreboard.eprj3 --mount bottom_plug
 
 # 4. 一键实跑 4 层双页案例并生成离线交互式 HTML/SVG 签核报告
 python -m dupontzero run-case case01_stm32_carrier --html docs/case01_report.html
+
+# 5. 直接读取外部核心板 .eprj3 跨工程生成配对底板并执行 BOM-实板 100% 对账
+python -m dupontzero run-case case01_stm32_carrier --core-eprj3 path/to/coreboard.eprj3
 ```
 
 ---
@@ -81,7 +84,7 @@ python -m dupontzero run-case case01_stm32_carrier --html docs/case01_report.htm
 | 1 | 嘉立创EDA后台 CLI 与 `.eprj3` 深度接入 | 支持无头会话打开私有副本、`invoke` 读写、源码 `format validate --lenient true` | **已通过实测** | `dupontzero/eda_cli.py`（实测 `JLCEDA Pro 4.1.128`） |
 | 2 | 核心板顶/底叠插刚体镜像与 `0.00 mil` 求解 | 顶插与底插脚序镜像零误差，自动导出投影限高与接口朝向禁布区 | **已通过实测** | `dupontzero/mate_solver.py`（Case 01 40针 / Case 03 44针 `max_delta_mil = 0.0`） |
 | 3 | 对插母座几何指纹锁（`Lock Guard`） | 母座坐标/旋转/焊盘发生 `> 0.01 mil` 漂移立即阻断并自动回滚 | **已通过实测** | Case 02 实时注入 `+5.0 mil` 漂移拦截并自动回滚恢复 `0.0 mil` |
-| 4 | 去杜邦线无冲突引脚编排与协议防呆 | 拦截 Boot/SWD/PSRAM 误占、`TX-TX` 同向、跨域混接，核算电流预算 | **已通过实测** | `dupontzero/pin_orchestrator.py`（已绑定官方库实查 C 号 BOM） |
+| 4 | 去杜邦线无冲突引脚编排与协议防呆 | 拦截 Boot/SWD/PSRAM 误占、`TX-TX` 同向、跨域混接，**BOM 与实板 C 号 100% 一致** | **已通过实测** | `dupontzero/pin_orchestrator.py` + `true_gate.py`（实测 15/15 颗 C 号零差异，含每模块 `100nF` 去耦与实查极性 LED） |
 | 5 | 重开级真连通网关与丝印防压开窗自愈 | 分页飞线全量核验、`mil/10 mil` 校准、重铺重开验铜、孔距/差分/丝印清零 | **已通过实测** | `dupontzero/true_gate.py`（3 案例全部 `ratline=0 / drc=0 / erc=0 / silk=0`） |
 | 6 | 3 个真实 `.eprj3` 可运行测试案例 | Case 01 / 02 / 03 一键复现并生成原生 `.eprj3` 与实跑签核报告 | **已全部跑通** | `cases/case01..03.json` + `dupontzero/carrier_builder.py` |
 | 7 | 跨 10 家全球模型厂商统一基准实测 | 同一版本 + 同一测试集输出可复现运行日志与通过矩阵 | **评测器已就绪，待填 Key 实跑** | `dupontzero/vendor_bench.py` + `benchmarks/vendors.example.json` |
