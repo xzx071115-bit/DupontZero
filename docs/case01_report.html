@@ -77,10 +77,13 @@
       <button class="tog on" data-layer="pads">焊盘 / 4×M3 安装孔</button>
       <button class="tog on" data-layer="silk">防插反丝印与标识</button>
       <button class="tog" id="btnMirrorSim">⚡ 模拟：忘做底插 X 轴镜像（烧板演示）</button>
+      <button class="tog" id="btnZoomIn">＋ 放大</button>
+      <button class="tog" id="btnZoomOut">－ 缩小</button>
+      <button class="tog" id="btnZoomReset">↺ 重置视角</button>
     </div>
     <div class="viewer">
-      <svg id="pcb" viewBox="-280.0 -110.0 3760.0 3420.0" preserveAspectRatio="xMidYMid meet"></svg>
-      <div id="tip">悬停任意焊盘或排母查看精确 (X, Y) 坐标与网络</div>
+      <svg id="pcb" viewBox="-280.0 -110.0 3760.0 3420.0" preserveAspectRatio="xMidYMid meet" style="cursor:grab;"></svg>
+      <div id="tip">滚轮缩放 / 拖拽平移 · 悬停任意焊盘或排母查看精确 (X, Y) 坐标与网络</div>
     </div>
     <div id="mirrorBanner" class="mirror-box" style="display:none;border-color:#ef4444;background:rgba(239,68,68,.12);">
       <strong class="fail">⛔ LockGuard 阻断警告：</strong>检测到未执行底插刚体 X 轴镜像（<code>x' = -x</code>），左右双排母 <code>H_LEFT ↔ H_RIGHT</code> 脚序整体互换，上电将导致 <strong>5V / 3V3 / GND 电源反接烧毁核心板</strong>！
@@ -193,6 +196,35 @@ btnMir.addEventListener("click", () => {
   gFault.style.display = on ? "" : "none";
   banner.style.display = on ? "block" : "none";
 });
+const initVB = DATA.viewBox.split(" ").map(Number);
+let vb = [...initVB];
+const applyVB = () => svg.setAttribute("viewBox", vb.map(v => v.toFixed(1)).join(" "));
+const zoomAt = (factor, fx = 0.5, fy = 0.5) => {
+  const nw = Math.max(450, Math.min(initVB[2] * 1.6, vb[2] * factor));
+  const nh = Math.max(450, Math.min(initVB[3] * 1.6, vb[3] * factor));
+  vb[0] += (vb[2] - nw) * fx;
+  vb[1] += (vb[3] - nh) * fy;
+  vb[2] = nw; vb[3] = nh;
+  applyVB();
+};
+document.getElementById("btnZoomIn").addEventListener("click", () => zoomAt(0.75));
+document.getElementById("btnZoomOut").addEventListener("click", () => zoomAt(1.33));
+document.getElementById("btnZoomReset").addEventListener("click", () => { vb = [...initVB]; applyVB(); });
+svg.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const r = svg.getBoundingClientRect();
+  zoomAt(e.deltaY < 0 ? 0.85 : 1.18, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+}, {passive:false});
+let drag = null;
+svg.addEventListener("mousedown", (e) => { drag = {x:e.clientX, y:e.clientY, vx:vb[0], vy:vb[1]}; svg.style.cursor = "grabbing"; });
+window.addEventListener("mousemove", (e) => {
+  if (!drag) return;
+  const r = svg.getBoundingClientRect();
+  vb[0] = drag.vx - (e.clientX - drag.x) * (vb[2] / r.width);
+  vb[1] = drag.vy - (e.clientY - drag.y) * (vb[3] / r.height);
+  applyVB();
+});
+window.addEventListener("mouseup", () => { drag = null; svg.style.cursor = "grab"; });
 </script>
 </body>
 </html>

@@ -23,6 +23,8 @@
   .btn.ghost:hover { border-color:var(--accent); }
   .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:22px; }
   .grid3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:16px; margin-bottom:22px; }
+  .grid3 .card { display:flex; flex-direction:column; }
+  .grid3 .card .btn { margin-top:auto; align-self:flex-start; }
   .cols2 { display:grid; grid-template-columns:1.05fr 1fr; gap:18px; align-items:start; }
   @media (max-width:920px) { .cols2 { grid-template-columns:1fr; } }
   .metrics { display:flex; flex-wrap:wrap; gap:7px; margin:10px 0 14px; }
@@ -130,7 +132,7 @@
         <div class="rule-item"><strong>实板痛点 3 · 字符粘连</strong>：<code>RS</code> 与 <code>SW2</code>、<code>LED1/USB1/PWR</code> 挤成一团 → <strong>规则 S3/S4</strong>：任意两条丝印净距 <code>≥8 mil</code>，全板统一 <code>0°/90°</code> 禁止 <code>180°</code> 倒立。</div>
         <div class="rule-item"><strong>实板痛点 4 · 排针缺脚位标</strong>：排针旁只有模块名，插杜邦线仍需翻原理图 → <strong>规则 S5/S6</strong>：自动为所有外设排针生成 <code>36 mil</code> 逐针功能丝印（<code>3V3 / GND / SCL / SDA / TXD / RXD</code>）及 LED 实查极性标 <code>+A</code>。</div>
         <div class="alert ok" style="margin-top:10px;margin-bottom:0;">
-          ✅ 以上 6 条规则均已写入 <code>skills/dupontzero/SKILL.md</code>、<code>AGENTS.md</code> 与 <code>true_gate.py</code>，并在下方 3 个真实 4 层/2 层 `.eprj3` 案例中实测达到 <strong>0 糊字 / 0 切字 / 0 粘连</strong>。
+          ✅ 以上 6 条规则均已写入 <code>skills/dupontzero/SKILL.md</code>、<code>AGENTS.md</code> 与 <code>true_gate.py</code>，并在下方 3 个真实 4 层/2 层 <code>.eprj3</code> 案例中实测达到 <strong>0 糊字 / 0 切字 / 0 粘连</strong>。
         </div>
       </div>
     </div>
@@ -276,9 +278,9 @@ function render() {
   // Core board courtyard
   const cw = state.board === "esp32s3" ? 170 : 130;
   const cx0 = 320 - cw/2;
-  el("rect", {x:cx0,y:68,width:cw,height:224,fill:"rgba(56,189,248,0.08)",stroke:"#f8fafc","stroke-dasharray":"6 4","stroke-width":1.5}, svg);
-  const usbY = b.usb === "NORTH" ? 44 : 300;
-  el("rect", {x:288,y:usbY,width:64,height:18,rx:3,fill:"rgba(245,158,11,0.22)",stroke:"#f59e0b","stroke-width":1.2}, svg);
+  el("rect", {x:cx0,y:72,width:cw,height:218,fill:"rgba(56,189,248,0.08)",stroke:"#f8fafc","stroke-dasharray":"6 4","stroke-width":1.5}, svg);
+  const usbY = b.usb === "NORTH" ? 26 : 310;
+  el("rect", {x:284,y:usbY,width:72,height:18,rx:3,fill:"rgba(245,158,11,0.22)",stroke:"#f59e0b","stroke-width":1.2}, svg);
   const ut = el("text", {x:320,y:usbY+13,"text-anchor":"middle",fill:"#fde68a","font-size":10,"font-family":"monospace"}, svg);
   ut.textContent = `USB (${b.usb})`;
 
@@ -286,14 +288,14 @@ function render() {
   const mirrored = state.mount === "bottom_plug";
   const leftCol = mirrored ? "#38bdf8" : "#facc15";
   const rightCol = mirrored ? "#facc15" : "#38bdf8";
-  const lTitle = el("text", {x:cx0+14,y:62,"text-anchor":"middle",fill:leftCol,"font-size":11,"font-family":"monospace"}, svg);
+  const lTitle = el("text", {x:cx0+14,y:64,"text-anchor":"end",fill:leftCol,"font-size":11,"font-family":"monospace"}, svg);
   lTitle.textContent = mirrored ? "H_RIGHT(镜像)" : "H_LEFT";
-  const rTitle = el("text", {x:cx0+cw-14,y:62,"text-anchor":"middle",fill:rightCol,"font-size":11,"font-family":"monospace"}, svg);
+  const rTitle = el("text", {x:cx0+cw-14,y:64,"text-anchor":"start",fill:rightCol,"font-size":11,"font-family":"monospace"}, svg);
   rTitle.textContent = mirrored ? "H_LEFT(镜像)" : "H_RIGHT";
 
   const nRow = b.pins / 2;
   for (let i=0;i<nRow;i++) {
-    const py = 80 + i * (200 / (nRow - 1));
+    const py = 84 + i * (194 / (nRow - 1));
     el("circle", {cx:cx0+14,cy:py,r:3.5,fill:leftCol}, svg);
     el("circle", {cx:cx0+cw-14,cy:py,r:3.5,fill:rightCol}, svg);
     if (state.mount === "bad_mirror" && i % 3 === 0) {
