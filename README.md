@@ -26,7 +26,7 @@
 
 我们在嘉立创实际下单打样首版 2 层紫板（`15101913A_Y1_261218`，软件原生 DRC 全为 0）拿到实物后，针对真板丝印可读性痛点，将 6 条工程铁律固化进 [Agent Skill](skills/dupontzero/SKILL.md)、[CarrierBuilder](dupontzero/carrier_builder.py) 与 [TrueGate](dupontzero/true_gate.py)：
 
-<img src="docs/assets/real_board_v1_audit.jpg" alt="嘉立创真实打样紫板丝印复盘" width="320" />
+<img src="docs/assets/real_board_v1_audit.jpg" alt="嘉立创真实打样紫板丝印复盘" width="480" />
 
 | 编号 | 实物紫板暴露问题 | `SilkGuard` 确定性硬门槛（已写入 Skill + 代码门禁） |
 |---|---|---|
