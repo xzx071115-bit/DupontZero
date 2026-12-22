@@ -6,9 +6,9 @@
 
 > 告别杜邦线掉线与镜像插反烧板！基于嘉立创EDA专业版（`.eprj3` + 后台无头 CLI）的核心板扩展底板（Carrier Board / Shield）空间对插生成、排母 0.000 mil 指纹锁防漂移、免费 4 层叠层、双页模块化原理图与重开级真连通签核 Agent。
 
-`#嘉立创EDA AI生态热身赛` · **AI Agent 赛道** · **[零安装在线交互展台（GitHub Pages）](https://xzx071115-bit.github.io/DupontZero/)** · [Case 01 4层报告](docs/case01_report.html) · [Case 02 反插回滚实证](docs/case02_report.html) · [Case 03 ESP32-S3 4层报告](docs/case03_report.html)
+`#嘉立创EDA AI生态热身赛` · **AI Agent 赛道** · **[🌐 在线交互展台（GitHub Pages）](https://xzx071115-bit.github.io/DupontZero/)** · [Case 01 4层报告](https://xzx071115-bit.github.io/DupontZero/case01_report.html) · [Case 02 反插回滚实证](https://xzx071115-bit.github.io/DupontZero/case02_report.html) · [Case 03 ESP32-S3 4层报告](https://xzx071115-bit.github.io/DupontZero/case03_report.html)
 
-> **无需安装嘉立创EDA 即可 10 秒体验**：打开 [在线交互展台 (`docs/index.html`)](https://xzx071115-bit.github.io/DupontZero/) 可直接切换核心板、点击**“模拟忘做底插 X 轴镜像（烧板演示）”**、实时注入 `TX-TX` / `5V→ADC` 杜邦线故障并导出可运行 `case.json`。
+> **无需安装嘉立创EDA 即可 10 秒体验**：打开 [在线交互展台](https://xzx071115-bit.github.io/DupontZero/)（中国境内用户如遇 GitHub Pages 偏慢，可直接下载本仓库双击打开本地 [`docs/index.html`](docs/index.html)，**零外部 CDN、全离线秒开**），支持切换核心板、点击 “**模拟忘做底插 X 轴镜像（烧板演示）**”、实时注入 `TX-TX` / `5V→ADC` 杜邦线故障并导出可运行 `case.json`。
 
 ---
 
