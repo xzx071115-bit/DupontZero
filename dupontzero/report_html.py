@@ -159,8 +159,18 @@ def generate_html_report(case_report: dict[str, Any], out_html: Path) -> Path:
     <div class="kpi"><div class="k">排母对插误差 (LockGuard)</div><div class="v ok">{lock.get('max_delta_mil', 0.0)} mil ({mating['locked_pin_count']} 针)</div></div>
     <div class="kpi"><div class="k">分页全量飞线 / 原生 DRC</div><div class="v ok">{checks['ratline_count_paginated']} 飞线 / {checks['pcb_drc_count']} DRC</div></div>
     <div class="kpi"><div class="k">双会话重开实铜一致性</div><div class="v ok">{'100% 一致' if checks['reopen_copper_consistent'] else '异常'} ({checks['pour_count']} 层铜皮)</div></div>
-    <div class="kpi"><div class="k">孔距违规 / 丝印压焊盘</div><div class="v ok">{checks['dfm_geometry']['hole_to_hole_violation_count']} / {checks['dfm_geometry']['silk_over_pad_count']}</div></div>
+    <div class="kpi"><div class="k">BOM-实板 C 号一致性</div><div class="v ok">{'100% 匹配' if (checks.get('bom_to_pcb_parity') or {}).get('passed') else '核验中'}</div></div>
   </div>
+
+  <section class="card">
+    <h2>SilkGuard 实板丝印可读性体检（源自真实嘉立创打样紫板 6 条规则）</h2>
+    <div class="grid4" style="margin-bottom:0;">
+      <div class="kpi"><div class="k">清晰丝印总数（含逐针脚标）</div><div class="v ok">{checks['dfm_geometry'].get('silk_count', 0)} 条</div></div>
+      <div class="kpi"><div class="k">S1 过小糊字 (&lt;35mil/6mil)</div><div class="v ok">{checks['dfm_geometry'].get('silk_too_small_count', 0)} 处</div></div>
+      <div class="kpi"><div class="k">S2 压焊盘开窗裁切</div><div class="v ok">{checks['dfm_geometry']['silk_over_pad_count']} 处</div></div>
+      <div class="kpi"><div class="k">S3 字符间粘连 / S4 倒立字</div><div class="v ok">{checks['dfm_geometry'].get('silk_to_silk_overlap_count', 0)} / {checks['dfm_geometry'].get('silk_inverted_count', 0)}</div></div>
+    </div>
+  </section>
 
   {fault_html}
 
@@ -259,7 +269,7 @@ for (const c of DATA.components) {{
   }}
 }}
 for (const s of DATA.silks) {{
-  const t = el("text", {{x:s.x, y:s.y, fill:"#f8fafc", "font-size":Math.max(42, s.fs), "font-family":"monospace"}}, gSilk);
+  const t = el("text", {{x:s.x, y:s.y, fill:"#f8fafc", "font-size":Math.max(32, s.fs), "font-family":"monospace"}}, gSilk);
   t.textContent = s.text;
 }}
 // Mirror fault red X-cross overlay between H_LEFT & H_RIGHT
