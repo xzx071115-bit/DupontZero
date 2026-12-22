@@ -205,19 +205,26 @@ def create_blank_project(target_dir: Path, eda_exe: str | None = None) -> Path:
         "pcb_count": 0, "format": "folder", "profile": profile,
         "config": {"defaultSheet": "", "settings": {}},
     }
-    with tempfile.TemporaryDirectory(prefix=".dz-new-", dir=dest.parent) as tmp:
-        stage = Path(tmp) / dest.name
-        (stage / "sch").mkdir(parents=True)
-        (stage / "pcb").mkdir(parents=True)
-        eprj = stage / f"{dest.name}.eprj3"
-        eprj.write_text(json.dumps(index, ensure_ascii=False, indent=2), encoding="utf-8")
-        with headless_session(exe, eprj) as sid:
-            invoke_js(exe, sid, JS_INIT_BLANK_PROJECT, {"name": dest.name}, timeout_sec=120)
-            for _ in range(40):
-                if list(stage.rglob("*.esch2")) and list(stage.rglob("*.epcb2")):
-                    break
-                time.sleep(0.25)
-        if not list(stage.rglob("*.esch2")) or not list(stage.rglob("*.epcb2")):
-            raise RuntimeError("JLCEDA Pro did not flush .esch2/.epcb2 to disk")
-        shutil.copytree(stage, dest)
-    return dest / f"{dest.name}.eprj3"
+    for attempt in range(2):
+        with tempfile.TemporaryDirectory(prefix=".dz-new-", dir=dest.parent) as tmp:
+            stage = Path(tmp) / dest.name
+            (stage / "sch").mkdir(parents=True)
+            (stage / "pcb").mkdir(parents=True)
+            eprj = stage / f"{dest.name}.eprj3"
+            eprj.write_text(json.dumps(index, ensure_ascii=False, indent=2), encoding="utf-8")
+            try:
+                with headless_session(exe, eprj) as sid:
+                    invoke_js(exe, sid, JS_INIT_BLANK_PROJECT, {"name": dest.name}, timeout_sec=75)
+                    for _ in range(40):
+                        if list(stage.rglob("*.esch2")) and list(stage.rglob("*.epcb2")):
+                            break
+                        time.sleep(0.25)
+                if not list(stage.rglob("*.esch2")) or not list(stage.rglob("*.epcb2")):
+                    raise RuntimeError("JLCEDA Pro did not flush .esch2/.epcb2 to disk")
+                shutil.copytree(stage, dest)
+                return dest / f"{dest.name}.eprj3"
+            except RuntimeError as exc:
+                if "REQUEST_TIMEOUT" not in str(exc) or attempt == 1:
+                    raise
+                time.sleep(1.5)
+    raise RuntimeError("Unreachable")

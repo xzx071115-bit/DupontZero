@@ -409,23 +409,72 @@ if (cfg.copperLayers === 4) {
 }
 await eda.pcb_PrimitivePour.rebuildAllCopperRegions();
 
-// ==================== 6. ANTI-REVERSE SILKSCREEN + AUTO-CLEAR OVERLAPS ====================
+// ==================== 6. SILKGUARD S1-S6: ANTI-REVERSE + PER-PIN LABELS + POLARITY + COLLISION SOLVER ====================
 phase = "antiReverseSilk";
 if (cfg.projBox) {
   const [px0, py0, px1, py1] = cfg.projBox;
   // Core-board footprint courtyard outline on TopSilk (Layer 3)
   const coreSilkPoly = eda.pcb_MathPolygon.createPolygon([px0, py0, "L", px1, py0, px1, py1, px0, py1, px0, py0]);
   await eda.pcb_PrimitivePolyline.create("", 3, coreSilkPoly, 6);
-  // Anti-reverse USB direction & Pin-1 markers safely clear of pads
-  const usbLabelY = cfg.usbEdge === "south" ? py0 - 110 : py1 + 60;
+  // Anti-reverse USB direction & Pin-1 markers (>= 40 mil, 6 mil stroke, safely clear of pads)
+  const usbLabelY = cfg.usbEdge === "south" ? py0 - 125 : py1 + 75;
   const usbText = `USB SIDE (${(cfg.usbEdge || "NORTH").toUpperCase()}) - DO NOT REVERSE`;
-  await eda.pcb_PrimitiveString.create(3, (px0 + px1) / 2 - 420, usbLabelY, usbText, "default", 45, 6, 3, 0, false, 0, false, false);
-  await eda.pcb_PrimitiveString.create(3, px0 - 180, py1 - 60, "PIN1", "default", 40, 6, 3, 0, false, 0, false, false);
+  await eda.pcb_PrimitiveString.create(3, (px0 + px1) / 2 - 440, usbLabelY, usbText, "default", 45, 6, 3, 0, false, 0, false, false);
+  await eda.pcb_PrimitiveString.create(3, px0 - 190, py1 - 65, "PIN1", "default", 42, 6, 3, 0, false, 0, false, false);
 }
 const titleText = `DUPONTZERO ${cfg.caseId.toUpperCase()} ${cfg.copperLayers}L V1.0`;
 await eda.pcb_PrimitiveString.create(3, bx0 + 480, by0 + 70, titleText, "default", 50, 7, 3, 0, false, 0, false, false);
 
-// ==================== 6. AUTO-FIX SILKSCREEN OVER PADS ====================
+// Rule S5: Per-pin legible silkscreen labels (36 mil / 6 mil stroke) beside EVERY peripheral module header!
+phase = "perPinSilk";
+const midBoardXSilk = (bx0 + bx1) / 2;
+function shortPinLabel(net) {
+  const u = (net || "").toUpperCase();
+  if (!u) return "";
+  if (u === "3V3" || u === "5V" || u === "GND") return u;
+  if (u.endsWith("_SCL")) return "SCL";
+  if (u.endsWith("_SDA")) return "SDA";
+  if (u.includes("_RX_FROM_")) return "RXD";
+  if (u.includes("_TX_TO_")) return "TXD";
+  if (u.endsWith("_AIN")) return "AIN";
+  if (u.endsWith("_PWMA")) return "PWM";
+  if (u.endsWith("_AIN1")) return "IN1";
+  if (u.endsWith("_AIN2")) return "IN2";
+  return u.slice(0, 4);
+}
+let addedPinSilks = 0;
+for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
+  const ref = c.getState_Designator();
+  if (!ref || ref === "H_LEFT" || ref === "H_RIGHT") continue;
+  const pins = (await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(c.getState_PrimitiveId())) || [];
+  // Rule S6: Explicit external polarity marker "+A" outside D_PWR anode
+  if (ref === "D_PWR") {
+    const anode = pins.find(p => String(p.getState_PadNumber()) === "2");
+    if (anode) {
+      const ax = anode.getState_X() >= c.getState_X() ? (anode.getState_X() + 45) : (anode.getState_X() - 95);
+      await eda.pcb_PrimitiveString.create(3, ax, anode.getState_Y() - 18, "+A", "default", 38, 6, 3, 0, false, 0, false, false);
+      addedPinSilks++;
+    }
+    continue;
+  }
+  if (!ref.startsWith("J")) continue;
+  const xs = pins.map(p => p.getState_X());
+  const ys = pins.map(p => p.getState_Y());
+  const isHoriz = (Math.max(...xs) - Math.min(...xs)) >= (Math.max(...ys) - Math.min(...ys));
+  const onLeftWing = c.getState_X() < midBoardXSilk;
+  // Component designator (J_OLED, J_IMU, ...) is already rendered by JLCEDA at 45 mil above the header — do not duplicate it.
+  for (const p of pins) {
+    const lbl = shortPinLabel(p.getState_Net());
+    if (!lbl) continue;
+    const estW = Math.max(20, lbl.length * 36 * 0.58);
+    const lx = isHoriz ? Math.round((p.getState_X() - estW / 2) * 10) / 10 : (onLeftWing ? (p.getState_X() - 185) : (p.getState_X() + 75));
+    const ly = isHoriz ? (p.getState_Y() - 105) : (p.getState_Y() - 18);
+    await eda.pcb_PrimitiveString.create(3, lx, ly, lbl, "default", 36, 6, 3, 0, false, 0, false, false);
+    addedPinSilks++;
+  }
+}
+
+// Joint SilkGuard auto-solver: fix any tiny/inverted text & resolve pad or silk-to-silk overlaps
 const allPadsNow = [];
 for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
   const pins = (await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(c.getState_PrimitiveId())) || [];
@@ -433,34 +482,52 @@ for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
     const g = p.getState_Pad ? p.getState_Pad() : null;
     const pw = (Array.isArray(g) && g.length >= 3 && g[1] > 0) ? g[1] : 60;
     const ph = (Array.isArray(g) && g.length >= 3 && g[2] > 0) ? g[2] : 60;
-    allPadsNow.push({ x: p.getState_X(), y: p.getState_Y(), w: pw, h: ph });
+    allPadsNow.push({ x0: p.getState_X() - pw / 2, y0: p.getState_Y() - ph / 2, x1: p.getState_X() + pw / 2, y1: p.getState_Y() + ph / 2 });
   }
 }
+const boxHit = (a, b, m) => !(a.x1 + m <= b.x0 || b.x1 + m <= a.x0 || a.y1 + m <= b.y0 || b.y1 + m <= a.y0);
+const placedSilkBoxes = [];
 let movedSilk = 0;
 for (const s of (await eda.pcb_PrimitiveString?.getAll?.()) || []) {
   const slayer = s.getState_Layer ? s.getState_Layer() : null;
   if (slayer !== 3 && slayer !== 4) continue;
+  const sid = s.getState_PrimitiveId();
   const txt = String(s.getState_Text ? s.getState_Text() : "");
-  const fs = Number(s.getState_FontSize ? s.getState_FontSize() : 40);
-  const sw = Math.max(20, txt.length * fs * 0.6);
-  const sh = Math.max(20, fs);
-  const sx = s.getState_X();
-  const sy = s.getState_Y();
-  const hitsPad = (tx, ty) => allPadsNow.some(p => Math.abs(tx - p.x) < (sw + p.w) / 2 + 8 && Math.abs(ty - p.y) < (sh + p.h) / 2 + 8);
-  if (hitsPad(sx, sy)) {
-    for (const [ox, oy] of [[0, 120], [0, -120], [140, 0], [-140, 0], [0, 220], [0, -220]]) {
-      if (!hitsPad(sx + ox, sy + oy)) {
-        await eda.pcb_PrimitiveString.modify(s.getState_PrimitiveId(), { x: sx + ox, y: sy + oy });
+  let fs = Number(s.getState_FontSize ? s.getState_FontSize() : 40);
+  let lw = Number(s.getState_LineWidth ? s.getState_LineWidth() : 6);
+  let rot = Number(s.getState_Rotation ? s.getState_Rotation() : 0) % 360;
+  if (fs < 35 || lw < 6 || rot === 180) {
+    fs = Math.max(36, fs);
+    lw = Math.max(6, lw);
+    if (rot === 180) rot = 0;
+    await eda.pcb_PrimitiveString.modify(sid, { fontSize: fs, lineWidth: lw, rotation: rot });
+  }
+  const sw = Math.max(20, txt.length * fs * 0.58);
+  const sh = Math.max(20, fs * 0.95);
+  let sx = s.getState_X();
+  let sy = s.getState_Y();
+  const mkBox = (x, y) => ({ x0: x, y0: y, x1: x + sw, y1: y + sh });
+  const bad = (x, y) => {
+    const b = mkBox(x, y);
+    return allPadsNow.some(p => boxHit(b, p, 8)) || placedSilkBoxes.some(pb => boxHit(b, pb, 8));
+  };
+  if (bad(sx, sy)) {
+    for (const [ox, oy] of [[0, 75], [0, -75], [140, 0], [-140, 0], [0, 140], [0, -140], [220, 0], [-220, 0]]) {
+      if (!bad(sx + ox, sy + oy)) {
+        sx += ox;
+        sy += oy;
+        await eda.pcb_PrimitiveString.modify(sid, { x: sx, y: sy });
         movedSilk++;
         break;
       }
     }
   }
+  placedSilkBoxes.push(mkBox(sx, sy));
 }
 
 phase = "pcbSave";
 await eda.pcb_Document.save();
-return { imported, routedNets, movedSilk };
+return { imported, routedNets, addedPinSilks, movedSilk };
 } catch (err) {
   throw Error(`[phase=${phase}] ${err?.message || err}`);
 }

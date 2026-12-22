@@ -199,7 +199,7 @@ const lines = ((await eda.pcb_PrimitiveLine.getAll()) || []).map(l => ({
   width: l.getState_LineWidth(),
 }));
 
-// 2f. Silkscreen strings (for silk-over-pad/solder-mask check)
+// 2f. Silkscreen strings (for SilkGuard S1-S4: readability, pad clearance, silk-to-silk collision, orientation)
 const strings = ((await eda.pcb_PrimitiveString?.getAll?.()) || []).map(s => ({
   id: s.getState_PrimitiveId(),
   text: s.getState_Text ? s.getState_Text() : "",
@@ -207,6 +207,9 @@ const strings = ((await eda.pcb_PrimitiveString?.getAll?.()) || []).map(s => ({
   x: s.getState_X ? s.getState_X() : 0,
   y: s.getState_Y ? s.getState_Y() : 0,
   fontSize: s.getState_FontSize ? s.getState_FontSize() : 40,
+  lineWidth: s.getState_LineWidth ? s.getState_LineWidth() : 6,
+  rotation: s.getState_Rotation ? s.getState_Rotation() : 0,
+  alignMode: s.getState_AlignMode ? s.getState_AlignMode() : 3,
 }));
 
 return {
@@ -251,14 +254,36 @@ def _extract_hole_dia_mil(hole_geom: Any) -> float:
     return 0.0
 
 
+def _silk_bbox(s: dict[str, Any]) -> tuple[float, float, float, float]:
+    """Compute conservative bounding box (x0, y0, x1, y1) for a silkscreen string (handling alignMode=3 LEFT_BOTTOM)."""
+    txt = str(s.get("text") or "")
+    fsize = float(s.get("fontSize") or 40.0)
+    sw = max(20.0, len(txt) * fsize * 0.58)
+    sh = max(20.0, fsize * 0.95)
+    sx, sy = float(s.get("x") or 0.0), float(s.get("y") or 0.0)
+    rot = int(round(float(s.get("rotation") or 0.0))) % 360
+    if rot in (90, 270):
+        sw, sh = sh, sw
+    align = s.get("alignMode", 3)
+    if align == 3:  # LEFT_BOTTOM (JLCEDA default for PCB_PrimitiveString.create)
+        return (sx, sy, sx + sw, sy + sh)
+    return (sx - sw / 2.0, sy - sh / 2.0, sx + sw / 2.0, sy + sh / 2.0)
+
+
+def _boxes_overlap(a: tuple[float, float, float, float], b: tuple[float, float, float, float], margin: float = 0.0) -> bool:
+    return not (a[2] + margin <= b[0] or b[2] + margin <= a[0] or a[3] + margin <= b[1] or b[3] + margin <= a[1])
+
+
 def analyze_geometry_dfm(
     pads: list[dict[str, Any]],
     vias: list[dict[str, Any]],
     lines: list[dict[str, Any]],
     strings: list[dict[str, Any]],
     min_hole_edge_mil: float = 11.8,
+    min_silk_font_mil: float = 35.0,
+    min_silk_stroke_mil: float = 5.5,
 ) -> dict[str, Any]:
-    """Deterministic DFM margin checks: hole-to-hole clearance, diff-pair width symmetry, silk-over-pad overlap."""
+    """Deterministic DFM & SilkGuard checks: hole clearance, diff-pair symmetry, silk readability/pad/silk-to-silk/orientation."""
     # 1. Collect all physical drills (vias + THT/NPTH pads)
     drills: list[dict[str, Any]] = []
     for v in vias:
@@ -315,41 +340,85 @@ def analyze_geometry_dfm(
                         "detail": "Differential pair trace widths diverge (never shrink one leg alone to squeak past DRC)",
                     })
 
-    # 3. Silkscreen-over-pad overlap detection (layer 3=TopSilk vs layer 1/12 pads, layer 4=BotSilk vs layer 2/12 pads)
+    # 3. SilkGuard S1-S4 (calibrated directly against real fabricated JLCPCB purple board!)
+    silk_entries: list[tuple[dict[str, Any], tuple[float, float, float, float]]] = []
     silk_overlaps = []
+    silk_too_small = []
+    silk_inverted = []
+
     for s in strings:
         slayer = s.get("layer")
         if slayer not in (3, 4):
             continue
-        txt = str(s.get("text") or "")
-        if not txt.strip():
+        txt = str(s.get("text") or "").strip()
+        if not txt:
             continue
         fsize = float(s.get("fontSize") or 40.0)
-        sw = max(20.0, len(txt) * fsize * 0.6)
-        sh = max(20.0, fsize)
-        sx, sy = float(s["x"]), float(s["y"])
+        lwidth = float(s.get("lineWidth") or 6.0)
+        rot = int(round(float(s.get("rotation") or 0.0))) % 360
+
+        # S1: Minimum legible font size & stroke width for real silkscreen printing
+        if fsize < min_silk_font_mil or lwidth < min_silk_stroke_mil:
+            silk_too_small.append({
+                "text": txt,
+                "string_id": s.get("id"),
+                "fontSize_mil": fsize,
+                "lineWidth_mil": lwidth,
+                "min_required": [min_silk_font_mil, min_silk_stroke_mil],
+            })
+
+        # S4: No upside-down 180° silkscreen text
+        if rot == 180:
+            silk_inverted.append({"text": txt, "string_id": s.get("id"), "rotation": rot})
+
+        sbox = _silk_bbox(s)
+        silk_entries.append((s, sbox))
+
+        # S2: Silkscreen-over-pad / solder-mask clearance (>= 6 mil)
         target_pad_layers = {1, 12} if slayer == 3 else {2, 12}
         for p in pads:
             if p.get("layer") not in target_pad_layers:
                 continue
             pw, ph = _extract_pad_wh_mil(p.get("pad"))
-            # Add 4 mil solder mask swell around pad
-            if abs(sx - float(p["x"])) < (sw + pw) / 2.0 + 4.0 and abs(sy - float(p["y"])) < (sh + ph) / 2.0 + 4.0:
+            px, py = float(p["x"]), float(p["y"])
+            pbox = (px - pw / 2.0, py - ph / 2.0, px + pw / 2.0, py + ph / 2.0)
+            if _boxes_overlap(sbox, pbox, margin=6.0):
                 silk_overlaps.append({
                     "text": txt,
-                    "string_id": s["id"],
+                    "string_id": s.get("id"),
                     "pad": f"{p.get('ref')}.{p.get('pin')}",
                     "layer": slayer,
                 })
                 break
+
+    # S3: Silk-to-silk text collision check (>= 6 mil clear separation, prevents RST/SW2 & LED1/USB1 merging!)
+    silk_collisions = []
+    for i in range(len(silk_entries)):
+        sa, ba = silk_entries[i]
+        for j in range(i + 1, len(silk_entries)):
+            sb, bb = silk_entries[j]
+            if sa.get("layer") != sb.get("layer"):
+                continue
+            if _boxes_overlap(ba, bb, margin=6.0):
+                silk_collisions.append({
+                    "a": str(sa.get("text")),
+                    "b": str(sb.get("text")),
+                    "layer": sa.get("layer"),
+                })
 
     return {
         "drill_count": len(drills),
         "hole_to_hole_violations": hole_violations[:50],
         "hole_to_hole_violation_count": len(hole_violations),
         "diff_pair_asymmetry": diff_asymmetry,
+        "silk_count": len(silk_entries),
         "silk_over_pad_count": len(silk_overlaps),
         "silk_over_pad_items": silk_overlaps[:50],
+        "silk_too_small_count": len(silk_too_small),
+        "silk_too_small_items": silk_too_small[:30],
+        "silk_to_silk_overlap_count": len(silk_collisions),
+        "silk_to_silk_overlap_items": silk_collisions[:30],
+        "silk_inverted_count": len(silk_inverted),
     }
 
 
@@ -473,6 +542,9 @@ def run_true_gate(
         and dfm["hole_to_hole_violation_count"] == 0
         and len(dfm["diff_pair_asymmetry"]) == 0
         and dfm["silk_over_pad_count"] == 0
+        and dfm["silk_too_small_count"] == 0
+        and dfm["silk_to_silk_overlap_count"] == 0
+        and dfm["silk_inverted_count"] == 0
         and (lock_result is None or lock_result["passed"])
     )
 
@@ -502,8 +574,9 @@ def run_true_gate(
 
 
 def run_selftest() -> dict[str, Any]:
-    """Offline self-test of unit calibration, hole-to-hole clearance, diff-pair symmetry, and silk-over-pad checks."""
-    # Inject: 2 vias 8 mil edge-to-edge (<11.8), asymmetric USB_DP/USB_DM widths (5.0 vs 5.5), silk overlapping U1.1 pad
+    """Offline self-test of unit calibration, hole clearance, diff-pair symmetry, and real-board SilkGuard S1-S4."""
+    # Inject: 2 vias 8 mil edge-to-edge (<11.8), asymmetric USB_DP/USB_DM widths (5.0 vs 5.5),
+    # silk overlapping pad (U1), blurry 24-mil silk (R1), colliding RST/SW2 texts, and 180-deg upside-down text!
     dfm = analyze_geometry_dfm(
         pads=[{"ref": "U1", "pin": "1", "net": "3V3", "layer": 1, "x": 100.0, "y": 100.0, "pad": ["RECT", 30, 50], "hole": 0}],
         vias=[
@@ -515,13 +588,18 @@ def run_selftest() -> dict[str, Any]:
             {"id": "l2", "net": "USB_DM", "layer": 1, "width": 5.5},
         ],
         strings=[
-            {"id": "s1", "text": "U1", "layer": 3, "x": 102.0, "y": 100.0, "fontSize": 40.0},
-            {"id": "s2", "text": "R1", "layer": 3, "x": 500.0, "y": 500.0, "fontSize": 40.0},
+            {"id": "s1", "text": "U1", "layer": 3, "x": 95.0, "y": 95.0, "fontSize": 40.0, "lineWidth": 6.0, "rotation": 0, "alignMode": 3},
+            {"id": "s2", "text": "R1", "layer": 3, "x": 500.0, "y": 500.0, "fontSize": 24.0, "lineWidth": 4.0, "rotation": 0, "alignMode": 3},
+            {"id": "s3", "text": "RST", "layer": 3, "x": 700.0, "y": 700.0, "fontSize": 40.0, "lineWidth": 6.0, "rotation": 0, "alignMode": 3},
+            {"id": "s4", "text": "SW2", "layer": 3, "x": 710.0, "y": 710.0, "fontSize": 40.0, "lineWidth": 6.0, "rotation": 180, "alignMode": 3},
         ],
     )
     assert dfm["hole_to_hole_violation_count"] == 1 and dfm["hole_to_hole_violations"][0]["edge_mil"] == 8.0
     assert len(dfm["diff_pair_asymmetry"]) == 1
     assert dfm["silk_over_pad_count"] == 1 and dfm["silk_over_pad_items"][0]["text"] == "U1"
+    assert dfm["silk_too_small_count"] == 1 and dfm["silk_too_small_items"][0]["text"] == "R1"
+    assert dfm["silk_to_silk_overlap_count"] == 1
+    assert dfm["silk_inverted_count"] == 1
 
     cal = _extract_drc_items([{"minDistance": 0.3934, "clearance": 0.40157}])
     assert cal[0]["minDistance_mil_calibrated"] == 3.934 and cal[0]["clearance_mil_calibrated"] == 4.016
@@ -530,6 +608,11 @@ def run_selftest() -> dict[str, Any]:
         "selftest": "PASSED",
         "caught_hole_edge_mil": dfm["hole_to_hole_violations"][0]["edge_mil"],
         "caught_diff_asymmetry": dfm["diff_pair_asymmetry"][0]["pair"],
-        "caught_silk_overlap": dfm["silk_over_pad_items"][0]["text"],
+        "caught_silk_defects": {
+            "over_pad": dfm["silk_over_pad_items"][0]["text"],
+            "too_small_blurry": dfm["silk_too_small_items"][0]["text"],
+            "text_collision_pair": [dfm["silk_to_silk_overlap_items"][0]["a"], dfm["silk_to_silk_overlap_items"][0]["b"]],
+            "inverted_180_count": dfm["silk_inverted_count"],
+        },
         "unit_calibration_10mil_to_mil": [cal[0]["minDistance_mil_calibrated"], cal[0]["clearance_mil_calibrated"]],
     }
