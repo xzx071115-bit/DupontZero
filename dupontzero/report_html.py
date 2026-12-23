@@ -29,9 +29,22 @@ def generate_html_report(case_report: dict[str, Any], out_html: Path) -> Path:
     def sy(y: float) -> float:
         return round((by1 + by0) - y, 2)
 
+    def poly_pts_str(path_arr: list[Any]) -> str:
+        # Handle nested JLCEDA path arrays [[x0, y0, "L", x1, y1, ...]] or flat [x0, y0, "L", ...]
+        flat = path_arr[0] if (path_arr and isinstance(path_arr[0], list)) else path_arr
+        nums = [float(v) for v in flat if isinstance(v, (int, float))]
+        return " ".join(f"{nums[i]:.1f},{sy(nums[i + 1]):.1f}" for i in range(0, len(nums) - 1, 2))
+
+    outline_polys = [poly_pts_str(p) for p in geom.get("outlines", []) if poly_pts_str(p)]
+    pour_polys = [poly_pts_str(p["path"]) for p in geom.get("pours", []) if p.get("path") and poly_pts_str(p["path"])]
+    silk_polys = [poly_pts_str(p) for p in geom.get("silk_polys", []) if poly_pts_str(p)]
+
     svg_payload = {
         "viewBox": f"{vx0:.1f} {vy0:.1f} {vw:.1f} {vh:.1f}",
         "board": {"x": bx0, "y": sy(by1), "w": bx1 - bx0, "h": by1 - by0},
+        "outlinePolys": outline_polys,
+        "pourPolys": pour_polys[:1],
+        "silkPolys": silk_polys,
         "tracks": [
             {"layer": t["layer"], "net": t["net"], "x1": t["x1"], "y1": sy(t["y1"]), "x2": t["x2"], "y2": sy(t["y2"]), "w": t["width"]}
             for t in geom["tracks"]
@@ -239,8 +252,23 @@ const gSilk = el("g", {{id:"g-silk"}}, svg);
 const gFault = el("g", {{id:"g-fault", style:"display:none"}}, svg);
 
 const b = DATA.board;
-el("rect", {{x:b.x, y:b.y, width:b.w, height:b.h, fill:"#0c2419", stroke:"#facc15", "stroke-width":14, rx:16}}, gBoard);
-el("rect", {{x:b.x+25, y:b.y+25, width:b.w-50, height:b.h-50, fill:"rgba(20,184,166,0.14)", stroke:"#14b8a6", "stroke-dasharray":"24 14", "stroke-width":5}}, gPlanes);
+if (DATA.outlinePolys && DATA.outlinePolys.length) {{
+  for (const pts of DATA.outlinePolys) {{
+    el("polygon", {{points:pts, fill:"#0c2419", stroke:"#facc15", "stroke-width":14, "stroke-linejoin":"round"}}, gBoard);
+  }}
+}} else {{
+  el("rect", {{x:b.x, y:b.y, width:b.w, height:b.h, fill:"#0c2419", stroke:"#facc15", "stroke-width":14, rx:16}}, gBoard);
+}}
+if (DATA.pourPolys && DATA.pourPolys.length) {{
+  for (const pts of DATA.pourPolys) {{
+    el("polygon", {{points:pts, fill:"rgba(20,184,166,0.14)", stroke:"#14b8a6", "stroke-dasharray":"24 14", "stroke-width":5}}, gPlanes);
+  }}
+}} else {{
+  el("rect", {{x:b.x+25, y:b.y+25, width:b.w-50, height:b.h-50, fill:"rgba(20,184,166,0.14)", stroke:"#14b8a6", "stroke-dasharray":"24 14", "stroke-width":5}}, gPlanes);
+}}
+for (const pts of (DATA.silkPolys || [])) {{
+  el("polygon", {{points:pts, fill:"none", stroke:"rgba(248,250,252,0.55)", "stroke-width":5, "stroke-dasharray":"14 8"}}, gSilk);
+}}
 
 for (const t of DATA.tracks) {{
   const grp = t.layer === 2 ? gL2 : gL1;

@@ -34,7 +34,7 @@
 | **S2** | `RST` 被按键焊盘切掉成 `RS`、`KEY` 成 `KE` | 丝印外接框与所有焊盘/孔开窗边距 `≥ 6 mil` |
 | **S3** | `LED1/USB1/PWR`、`RS/SW2` 字符互撞 | 联合字符-字符碰撞求解器强制间距 `≥ 6 mil` |
 | **S4** | 旋转排布出现倒立字 | 禁止 `180°` 倒立丝印，仅允许 `0°` / `90°` / `270°` |
-| **S5** | `SWD/USART1/I2C` 排针只有组名、插线得翻图 | 外设排针旁自动生成 `36 mil` 逐针丝印（`3V3/GND/SCL/SDA/TXD/RXD`） |
+| **S5** | `SWD/USART1/I2C` 排针与主排母缺逐脚标识 | 外设排针与**核心板 40P/44P 主排母外侧（插上核心板后依然可见）**全量自动生成 `35–36 mil` 逐针丝印，并加注 `3V3 LOGIC / REV 1.0` |
 | **S6** | 贴片 LED/二极管焊完盖住内部极性标记 | 极性器件焊盘外侧自动加注 `+A` 外部清晰标识 |
 
 ---
@@ -45,9 +45,9 @@
 |---|---|---|
 | **CLI 无头会话底座** | `dupontzero/eda_cli.py` | 自动定位本机 `lceda-pro.exe`，管理私有副本、`open --headless`、`invoke`、`format validate --lenient true` 与异常清理 |
 | **跨工程核心板解析器** | `dupontzero/core_extractor.py` | 纯离线解析任意外部核心板 `.eprj3`/`.epcb2`，提取排针物理坐标、板框包络、USB 朝向与安装孔 |
-| **空间对插与指纹锁** | `dupontzero/mate_solver.py` | 执行顶/底叠插刚体镜像变换（`0.000 mil` 精度），生成投影限高/USB 朝向禁布区与排母几何指纹锁（`Lock Guard`） |
+| **空间对插与指纹锁** | `dupontzero/mate_solver.py` | 执行顶/底叠插刚体镜像变换（`0.000 mil` 精度），生成投影限高、USB 插拔走廊与 **RF/Wi-Fi 天线全层净空区**及排母指纹锁（`Lock Guard`） |
 | **去杜邦线引脚编排器** | `dupontzero/pin_orchestrator.py` | 解析外设模块与杜邦线需求，由电气规则引擎约束 LLM 完成无冲突分配、`TX/RX` 自动交叉、I2C 上拉补齐与供电预算核算 |
-| **4 层多页成板生成器** | `dupontzero/carrier_builder.py` | 双页模块化原理图（含 `setNoConnect`）、免费 4 层叠层（L15=GND / L16=3V3）、45° 倒角走线、4×M3 安装孔与防插反丝印 |
+| **通用 6 步 4 层成板器** | `dupontzero/carrier_builder.py` | 双页模块化原理图、免费 4 层叠层 + **RF 天线铜皮挖空**、**45° 钝角板框**、强弱电分区隔离、就近去耦、**主排母外侧逐针丝印**、板边 GND 缝合过孔及 `Pinout.csv/BOM.csv/DRC.json` 交付包 |
 | **重开级真连通与 DFM 网关** | `dupontzero/true_gate.py` | 基于 `getState_Pad` 与孔距/差分等宽/丝印建模；强制分页飞线引擎与“重铺→保存→独立新会话重开”实铜几何比对 |
 | **离线交互展台与报告** | `docs/index.html` + `dupontzero/report_html.py` | 零安装浏览器交互沙盒（核心板/顶底镜像/故障注入/导出 JSON）+ 单文件离线 `.epcb2` SVG 4层显微镜与 `SilkGuard` 体检卡 |
 | **10 家模型统一评测台** | `dupontzero/vendor_bench.py` | 同一版本与同一测试集横评 10 家全球模型厂商，输出可复现兼容性报告 |

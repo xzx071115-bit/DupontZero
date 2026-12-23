@@ -267,18 +267,25 @@ function render() {
   };
   document.getElementById("jsonOut").textContent = JSON.stringify(cfg, null, 2);
 
-  // Draw crisp real-time SVG preview
+  // Draw crisp real-time SVG preview (45° chamfered blunt corners + RF Antenna keepout on ESP32-S3)
   const svg = document.getElementById("simSvg");
   svg.innerHTML = "";
-  el("rect", {x:20,y:16,width:600,height:328,rx:12,fill:"#0d241b",stroke:"#facc15","stroke-width":2.5}, svg);
+  const ch = 18;
+  const boardPts = `${20+ch},16 ${620-ch},16 620,${16+ch} 620,${344-ch} ${620-ch},344 ${20+ch},344 20,${344-ch} 20,${16+ch}`;
+  el("polygon", {points:boardPts,fill:"#0d241b",stroke:"#facc15","stroke-width":2.5,"stroke-linejoin":"round"}, svg);
   // 4x M3 holes
-  for (const [mx,my] of [[44,40],[596,40],[44,320],[596,320]]) {
+  for (const [mx,my] of [[46,42],[594,42],[46,318],[594,318]]) {
     el("circle", {cx:mx,cy:my,r:10,fill:"#070b15",stroke:"#cbd5e1","stroke-width":2}, svg);
   }
   // Core board courtyard
   const cw = state.board === "esp32s3" ? 170 : 130;
   const cx0 = 320 - cw/2;
   el("rect", {x:cx0,y:72,width:cw,height:218,fill:"rgba(56,189,248,0.08)",stroke:"#f8fafc","stroke-dasharray":"6 4","stroke-width":1.5}, svg);
+  if (state.board === "esp32s3") {
+    el("rect", {x:cx0-8,y:22,width:cw+16,height:26,rx:4,fill:"rgba(245,158,11,0.14)",stroke:"#f59e0b","stroke-dasharray":"5 3","stroke-width":1.4}, svg);
+    const rfT = el("text", {x:320,y:39,"text-anchor":"middle",fill:"#fde68a","font-size":9.5,"font-family":"monospace"}, svg);
+    rfT.textContent = "RF ANTENNA KEEPOUT (NO COPPER)";
+  }
   const usbY = b.usb === "NORTH" ? 26 : 310;
   el("rect", {x:284,y:usbY,width:72,height:18,rx:3,fill:"rgba(245,158,11,0.22)",stroke:"#f59e0b","stroke-width":1.2}, svg);
   const ut = el("text", {x:320,y:usbY+13,"text-anchor":"middle",fill:"#fde68a","font-size":10,"font-family":"monospace"}, svg);
