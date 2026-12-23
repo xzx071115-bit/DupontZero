@@ -78,7 +78,72 @@ python -m dupontzero run-case case01_stm32_carrier --html docs/case01_report.htm
 
 # 5. 直接读取外部核心板 .eprj3 跨工程生成配对底板并执行 BOM-实板 100% 对账
 python -m dupontzero run-case case01_stm32_carrier --core-eprj3 path/to/coreboard.eprj3
+
+# 6. 一键通过本机嘉立创EDA专业版无头导出原生原理图、PCB 编辑图与 2D/3D 渲染证据图
+python -m dupontzero render-evidence work/case01_stm32_carrier/case01_stm32_carrier/case01_stm32_carrier.eprj3 --out docs/assets/evidence --prefix case01
 ```
+
+---
+
+## 三点五、嘉立创EDA 专业版原生渲染证据图集（JLCEDA Pro 4.1.128 实导）
+
+> 以下所有图片均由 `python -m dupontzero render-evidence` 直接调用本机 **嘉立创EDA专业版 4.1.128** 原生渲染引擎（`sch_ManufactureData.getExportDocumentFile`、`openPcb2DPreview`、`openPcb3DPreview`）从真实 `.eprj3` 工程无头导出，绝非外部拼图或手绘效果图。
+
+### 1. Case 01（STM32 4层扩展底板）& Case 03（ESP32-S3 4层底板 · 北侧 RF 天线全层挖空）2D / 3D 渲染
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/evidence/case01_pcb_2d.png" alt="Case 01 STM32 4层底板 2D 渲染" width="100%" /><br/>
+      <b>Case 01 · STM32F103C8T6 4层底板 2D 预览</b><br/>
+      <sub>45° 钝角板框 · 40 根主排母外侧逐针丝印 · 就近去耦 · 0 飞线 0 DRC</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/evidence/case01_pcb_3d.png" alt="Case 01 STM32 4层底板 3D 渲染" width="100%" /><br/>
+      <b>Case 01 · STM32F103C8T6 4层底板 3D 预览</b><br/>
+      <sub>双排 20P 排母 + 外设排针 + 0603 LED (+A) + 4×M3 安装孔</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/evidence/case03_pcb_2d.png" alt="Case 03 ESP32-S3 4层底板 2D 渲染" width="100%" /><br/>
+      <b>Case 03 · ESP32-S3 4层底板 2D 预览（北侧 RF 天线挖空）</b><br/>
+      <sub>北侧深蓝区为 4 层全铜挖空净空 · 44 根主排母外侧逐针丝印 · 强弱电异侧分区</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/evidence/case03_pcb_3d.png" alt="Case 03 ESP32-S3 4层底板 3D 渲染" width="100%" /><br/>
+      <b>Case 03 · ESP32-S3 4层底板 3D 预览</b><br/>
+      <sub>自动避开 Strapping/PSRAM · 15 颗避天线区 GND 缝合过孔</sub>
+    </td>
+  </tr>
+</table>
+
+### 2. 双页模块化原理图（严格 ERC 0 错误 0 警告）与 PCB 实铜走线视图
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/evidence/case01_sch_p1.png" alt="Case 01 原理图第1页" width="100%" /><br/>
+      <b>原理图第 1 页：核心板排母对插与供电指示电路</b><br/>
+      <sub>标准 Power/Ground 符号 · 闲置脚显式 NC · R_LED→D_PWR 实查极性实体连线</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/evidence/case01_sch_p2.png" alt="Case 01 原理图第2页" width="100%" /><br/>
+      <b>原理图第 2 页：外设模块接口、每模块 100nF 去耦与 I2C 上拉</b><br/>
+      <sub>BOM 与 PCB 实板立创 C 号 15/15 零差异对账</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/evidence/case01_pcb_editor.png" alt="Case 01 PCB 编辑器实铜走线" width="100%" /><br/>
+      <b>Case 01 · 嘉立创EDA PCB 编辑器实铜走线图</b>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/evidence/case03_pcb_editor.png" alt="Case 03 PCB 编辑器实铜走线与 RF 挖空" width="100%" /><br/>
+      <b>Case 03 · 嘉立创EDA PCB 编辑器（可见北侧 RF 全层无铜区）</b>
+    </td>
+  </tr>
+</table>
 
 ---
 

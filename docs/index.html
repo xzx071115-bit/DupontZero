@@ -59,7 +59,8 @@
     <p class="lead">告别杜邦线掉线、顶底镜像插反烧板与“0 DRC 却糊成白点”的丝印惨案。基于嘉立创EDA专业版（<code>.eprj3</code> + 后台无头 CLI）的核心板扩展底板生成、排母 <code>0.0 mil</code> 几何指纹锁、<code>SilkGuard</code> 实板丝印治理与双会话重开真连通签核 Agent。</p>
     <div class="btns">
       <a class="btn primary" href="#sandbox">▶ 零安装在线体验配对模拟器</a>
-      <a class="btn ghost" href="#real-audit">📸 看真实紫板丝印复盘</a>
+      <a class="btn ghost" href="#gallery">🏛️ 原生 2D/3D 证据图集</a>
+      <a class="btn ghost" href="#real-audit">📸 真实紫板丝印复盘</a>
       <a class="btn ghost" href="case01_report.html">Case 01 · STM32 4层报告</a>
       <a class="btn ghost" href="case02_report.html">Case 02 · 异常拦截回滚</a>
       <a class="btn ghost" href="case03_report.html">Case 03 · ESP32-S3 4层报告</a>
@@ -138,7 +139,45 @@
     </div>
   </section>
 
-  <!-- 3. Three Verified Real .eprj3 Case Reports -->
+  <!-- 3. Native JLCEDA Pro Rendered Evidence Gallery -->
+  <section class="card" id="gallery">
+    <h2>🏛️ 嘉立创EDA专业版 4.1.128 原生导出的 2D / 3D 与双页原理图证据图集</h2>
+    <p style="font-size:13px;color:var(--muted);margin-top:-6px;margin-bottom:14px;">
+      由 <code>python -m dupontzero render-evidence</code> 直接驱动本机嘉立创EDA无头渲染导出，展示 45° 钝角板框、40P/44P 主排母外侧逐针丝印、北侧 RF 天线全层挖空与严格 0 错双页原理图。
+    </p>
+    <div class="cols2" style="margin-bottom:14px;">
+      <div>
+        <img class="audit-img" src="assets/evidence/case01_pcb_2d.png" alt="Case 01 STM32 4层底板 2D 预览" />
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Case 01 · STM32 4层底板 2D 渲染（40 针外侧丝印 + 就近去耦 + 0 飞线）</div>
+      </div>
+      <div>
+        <img class="audit-img" src="assets/evidence/case01_pcb_3d.png" alt="Case 01 STM32 4层底板 3D 预览" />
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Case 01 · STM32 4层底板 3D 实体渲染（双排母座 + 外设排针 + 4×M3 孔）</div>
+      </div>
+    </div>
+    <div class="cols2" style="margin-bottom:14px;">
+      <div>
+        <img class="audit-img" src="assets/evidence/case03_pcb_2d.png" alt="Case 03 ESP32-S3 4层底板 2D 预览" />
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Case 03 · ESP32-S3 4层底板 2D 渲染（北侧深蓝区为 4 层 RF 天线全铜挖空）</div>
+      </div>
+      <div>
+        <img class="audit-img" src="assets/evidence/case03_pcb_3d.png" alt="Case 03 ESP32-S3 4层底板 3D 预览" />
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Case 03 · ESP32-S3 4层底板 3D 渲染（44 针外侧逐针丝印 + 强弱电异侧分区）</div>
+      </div>
+    </div>
+    <div class="cols2">
+      <div>
+        <img class="audit-img" src="assets/evidence/case01_sch_p1.png" alt="Case 01 双页原理图第1页" />
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;">双页模块化原理图 P1：核心板排母对插、显式 NC 与实查极性电源指示</div>
+      </div>
+      <div>
+        <img class="audit-img" src="assets/evidence/case01_sch_p2.png" alt="Case 01 双页原理图第2页" />
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;">双页模块化原理图 P2：外设模块接口、每模块就近 100nF 去耦与 I2C 上拉</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Three Verified Real .eprj3 Case Reports -->
   <h2 style="margin-bottom:14px;">🔬 3 个本机 JLCEDA Pro 4.1.128 实跑 .eprj3 交互签核报告</h2>
   <div class="grid3">
     <div class="card" style="margin-bottom:0;">
