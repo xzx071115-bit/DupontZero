@@ -73,18 +73,27 @@ jobs:
           print("OK benchmarks/vendors.example.json: 10 global LLM vendors configured.")
           PY
 
-      - name: Verify CLI subcommands, docs showcase, and README/docs image assets
+      - name: Install package via pyproject.toml (zero third-party deps) & test global CLI
         run: |
-          python -m dupontzero --help
-          python -m dupontzero bench --help
-          python -m dupontzero extract-core --help
-          python -m dupontzero render-evidence --help
+          pip install --no-deps -e .
+          dupontzero --help
+          dupontzero selftest
+
+      - name: Verify CLI subcommands, docs showcase, split docs, and image assets
+        run: |
+          dupontzero bench --help
+          dupontzero extract-core --help
+          dupontzero render-evidence --help
           python - <<'PY'
           import pathlib, re
 
           required = [
+              "pyproject.toml",
               "docs/.nojekyll",
               "docs/index.html",
+              "docs/ACCEPTANCE.md",
+              "docs/SILKGUARD.md",
+              "docs/DIY_GUIDE.md",
               "docs/case01_report.html",
               "docs/case02_report.html",
               "docs/case03_report.html",
@@ -102,9 +111,15 @@ jobs:
               if not src.startswith("http"):
                   assert pathlib.Path(src).is_file(), f"Broken README image: {src}"
 
+          for doc_md in ["docs/SILKGUARD.md", "docs/ACCEPTANCE.md", "docs/DIY_GUIDE.md"]:
+              txt = pathlib.Path(doc_md).read_text("utf-8")
+              for src in re.findall(r'src="([^"]+)"', txt):
+                  if not src.startswith("http"):
+                      assert (pathlib.Path(doc_md).parent / src).is_file(), f"Broken image in {doc_md}: {src}"
+
           idx = pathlib.Path("docs/index.html").read_text("utf-8")
           for src in re.findall(r'src="([^"]+)"', idx):
               if not src.startswith("http"):
                   assert (pathlib.Path("docs") / src).is_file(), f"Broken docs/index.html image: {src}"
-          print("OK: all showcase pages, evidence assets, and competition hashtag verified.")
+          print("OK: pyproject.toml CLI, showcase pages, split docs, evidence assets, and competition hashtag verified.")
           PY

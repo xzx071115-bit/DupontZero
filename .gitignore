@@ -7,3 +7,6 @@ reports/
 *.tmp
 .eda-*/
 benchmarks/*.local.json
+dist/
+build/
+*.egg-info/
