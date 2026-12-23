@@ -7,17 +7,104 @@ on:
     branches: [main]
 
 jobs:
-  selftest:
+  verify:
+    name: Python ${{ matrix.python-version }} · Zero-Dep & Integrity Suite
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - name: Run deterministic mating, LockGuard, wiring audit, and DFM tests
+          python-version: ${{ matrix.python-version }}
+
+      - name: Compile-check all modules & verify Python stdlib-only imports
+        run: |
+          python -m compileall -q dupontzero
+          python - <<'PY'
+          import ast, pathlib, sys
+          stdlib = set(sys.stdlib_module_names) | {"dupontzero"}
+          bad = []
+          for py in sorted(pathlib.Path("dupontzero").rglob("*.py")):
+              tree = ast.parse(py.read_text("utf-8"), str(py))
+              for node in ast.walk(tree):
+                  if isinstance(node, ast.Import):
+                      for alias in node.names:
+                          root = alias.name.split(".")[0]
+                          if root not in stdlib:
+                              bad.append((str(py), root))
+                  elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                      root = node.module.split(".")[0]
+                      if root not in stdlib:
+                          bad.append((str(py), root))
+          assert not bad, f"Unexpected non-stdlib imports: {bad}"
+          print("OK: dupontzero/ uses 100% Python stdlib only.")
+          PY
+
+      - name: Run deterministic mating, RF keepout, LockGuard, wiring audit, and SilkGuard selftest
         run: python -m dupontzero selftest
-      - name: Verify CLI subcommands and zero third-party dependencies
+
+      - name: Validate all cases/*.json & benchmarks/vendors.example.json offline
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          from dupontzero.carrier_builder import _load_core_board
+          from dupontzero.mate_solver import solve_mating, verify_lock_guard
+          from dupontzero.pin_orchestrator import orchestrate_modules
+
+          case_files = sorted(pathlib.Path("cases").glob("*.json"))
+          assert len(case_files) >= 3, f"Expected >= 3 cases, found {len(case_files)}"
+          for cf in case_files:
+              cfg = json.loads(cf.read_text("utf-8-sig"))
+              spec, profile, _ = _load_core_board(cfg["core_board"])
+              ox, oy = cfg.get("core_origin_mil", [1600.0, 1600.0])
+              mated = solve_mating(spec, ox, oy, 0.0, mount=cfg.get("mount", "top_plug"))
+              lg = verify_lock_guard(mated["lock_guard"], mated["pins"])
+              assert lg["passed"] and lg["max_delta_mil"] == 0.0, f"{cf.name} LockGuard failed"
+              orch = orchestrate_modules(profile, cfg["modules"])
+              assert orch["audit"]["passed"], f"{cf.name} wiring audit failed: {orch['audit']}"
+              print(f"OK {cf.name}: {spec.name}, {mated['lock_guard']['locked_pin_count']} pins locked, 0 wiring errors")
+
+          vendors = json.loads(pathlib.Path("benchmarks/vendors.example.json").read_text("utf-8-sig"))
+          assert len(vendors.get("vendors", [])) == 10, "Expected 10 vendor templates"
+          print("OK benchmarks/vendors.example.json: 10 global LLM vendors configured.")
+          PY
+
+      - name: Verify CLI subcommands, docs showcase, and README/docs image assets
         run: |
           python -m dupontzero --help
           python -m dupontzero bench --help
           python -m dupontzero extract-core --help
+          python -m dupontzero render-evidence --help
+          python - <<'PY'
+          import pathlib, re
+
+          required = [
+              "docs/.nojekyll",
+              "docs/index.html",
+              "docs/case01_report.html",
+              "docs/case02_report.html",
+              "docs/case03_report.html",
+              "docs/assets/real_board_v1_audit.jpg",
+              "skills/dupontzero/SKILL.md",
+              "AGENTS.md",
+              "README.md",
+          ]
+          missing = [p for p in required if not pathlib.Path(p).is_file()]
+          assert not missing, f"Missing required files: {missing}"
+
+          readme = pathlib.Path("README.md").read_text("utf-8")
+          assert "#嘉立创EDA AI生态热身赛" in readme, "Missing mandatory competition hashtag in README.md"
+          for src in re.findall(r'src="([^"]+)"', readme):
+              if not src.startswith("http"):
+                  assert pathlib.Path(src).is_file(), f"Broken README image: {src}"
+
+          idx = pathlib.Path("docs/index.html").read_text("utf-8")
+          for src in re.findall(r'src="([^"]+)"', idx):
+              if not src.startswith("http"):
+                  assert (pathlib.Path("docs") / src).is_file(), f"Broken docs/index.html image: {src}"
+          print("OK: all showcase pages, evidence assets, and competition hashtag verified.")
+          PY

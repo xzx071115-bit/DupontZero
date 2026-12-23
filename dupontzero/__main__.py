@@ -12,6 +12,7 @@ from .eda_cli import doctor
 from .mate_solver import run_selftest as mate_selftest
 from .mate_solver import solve_mating
 from .pin_orchestrator import run_selftest as pin_selftest
+from .render_evidence import export_project_evidence
 from .report_html import generate_html_report
 from .true_gate import run_selftest as gate_selftest
 from .true_gate import run_true_gate
@@ -49,6 +50,13 @@ def main(argv: list[str] | None = None) -> int:
     p_ext.add_argument("--headers", default=None, help="Optional comma-separated header refs, e.g. H_LEFT,H_RIGHT")
     p_ext.add_argument("--mount", choices=["top_plug", "bottom_plug"], default="top_plug")
     p_ext.add_argument("--out", type=Path, default=None, help="Optional JSON output path")
+
+    p_ren = sub.add_parser("render-evidence", help="Export native JLCEDA Pro schematic & PCB 2D/3D PNG renders")
+    p_ren.add_argument("project", type=Path, help="Path to target .eprj3 file")
+    p_ren.add_argument("--out", type=Path, default=Path("docs/assets/evidence"), help="Output directory for PNG renders")
+    p_ren.add_argument("--prefix", default=None, help="Filename prefix (defaults to project stem)")
+    p_ren.add_argument("--no-sch", action="store_true", help="Skip schematic sheet exports")
+    p_ren.add_argument("--eda", default=None, help="Explicit path to lceda-pro.exe")
 
     args = parser.parse_args(argv)
     if args.cmd == "doctor":
@@ -101,6 +109,16 @@ def main(argv: list[str] | None = None) -> int:
             args.out.write_text(text, encoding="utf-8")
         print(text)
         return 0
+    if args.cmd == "render-evidence":
+        res = export_project_evidence(
+            args.project,
+            args.out,
+            prefix=args.prefix,
+            include_sch=not args.no_sch,
+            eda_exe=args.eda,
+        )
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0 if res["exported"] else 2
     return 1
 
 

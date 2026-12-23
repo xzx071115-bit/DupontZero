@@ -160,7 +160,8 @@ for (const pageNum of [1, 2]) {
       } else if (part.directWirePins && part.directWirePins.includes(pin.num)) {
         continue;
       } else {
-        const ex = pin.x + dir * 20;
+        const stubLen = Math.max(60, Math.min(130, Math.ceil((netName.length * 6) / 10) * 10));
+        const ex = pin.x + dir * stubLen;
         phase = `schWire:P${pageNum}:${part.ref}.${pin.num}:${netName}`;
         await eda.sch_PrimitiveWire.create([pin.x, pin.y, ex, pin.y], netName);
       }
@@ -409,7 +410,8 @@ for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
     if (p.getState_Layer() === 1 && (net === "GND" || (cfg.copperLayers === 4 && net === "3V3"))) {
       const px = p.getState_X();
       const py = p.getState_Y();
-      const vy = net === "GND" ? py - 55 : py + 55;
+      // Always fan out downward (py - 50) so vias NEVER punch through top 0603 silkscreen designators!
+      const vy = py - 50;
       phase = `fanout:${c.getState_Designator()}:${net}`;
       const chosen = await addSpacedVia(net, px, vy);
       await drawChamferedL(net, 1, px, py, chosen.x, chosen.y, 12);
@@ -532,9 +534,12 @@ for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
       if (!lbl) continue;
       const py = p.getState_Y();
       if (py > topCorePinY) topCorePinY = py;
-      const onLeft = p.getState_X() < midBoardXSilk;
+      const px = p.getState_X();
+      const onLeft = px < midBoardXSilk;
       const estW = Math.max(20, lbl.length * 35 * 0.58);
-      const lx = onLeft ? Math.round((px0 - 20 - estW) * 10) / 10 : Math.round((px1 + 20) * 10) / 10;
+      const lx = onLeft
+        ? Math.round((Math.min(px0 - 20, px - 105) - estW) * 10) / 10
+        : Math.round(Math.max(px1 + 20, px + 105) * 10) / 10;
       const ly = Math.round((py - 17) * 10) / 10;
       await eda.pcb_PrimitiveString.create(3, lx, ly, lbl, "default", 35, 6, 3, 0, false, 0, false, false);
       addedCorePinSilks++;
@@ -916,8 +921,8 @@ def build_and_verify_case(
                 "projBox": [proj["min_x_mil"], proj["min_y_mil"], proj["max_x_mil"], proj["max_y_mil"]],
                 "antennaKeepout": mated.get("antenna_keepout"),
                 "usbEdge": spec.usb_edge,
-                "leftCorridorX": round(proj["min_x_mil"] - 165.0, 1),
-                "rightCorridorX": round(proj["max_x_mil"] + 165.0, 1),
+                "leftCorridorX": round(proj["min_x_mil"] - 210.0, 1),
+                "rightCorridorX": round(proj["max_x_mil"] + 210.0, 1),
             },
             timeout_sec=220,
         )
