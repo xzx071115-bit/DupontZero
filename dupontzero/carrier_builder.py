@@ -1,6 +1,7 @@
 """End-to-end headless JLCEDA Pro carrier-board (.eprj3) builder with exact 0.00-mil header alignment & HV routing."""
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -272,10 +273,37 @@ for (const place of cfg.pcbPlacements) {
   });
 }
 
-// ==================== 3. BOARD OUTLINE (Layer 11) + 4x M3 MOUNTING HOLES ====================
+// ==================== 3. CHAMFERED BOARD OUTLINE (Layer 11) + 4x M3 MOUNTING HOLES ====================
 phase = "boardOutline";
 const [bx0, by0, bx1, by1] = cfg.boardRect;
-const outlinePoly = eda.pcb_MathPolygon.createPolygon([bx0, by0, "L", bx1, by0, bx1, by1, bx0, by1, bx0, by0]);
+const cornerCh = Math.max(0, Number(cfg.cornerChamferMil ?? 100));
+function buildOctagonPts(x0, y0, x1, y1, ch, antKeepout) {
+  const c = Math.max(0, ch);
+  // Walk CCW from bottom-left chamfer start; optionally notch around RF antenna keepout on north or south edge
+  const pts = [x0 + c, y0, "L"];
+  if (antKeepout && antKeepout.edge === "south") {
+    const ax0 = Math.max(x0 + c + 20, antKeepout.min_x_mil);
+    const ax1 = Math.min(x1 - c - 20, antKeepout.max_x_mil);
+    const ay1 = Math.max(y0 + 20, antKeepout.max_y_mil);
+    pts.push(ax0, y0, ax0, ay1, ax1, ay1, ax1, y0);
+  }
+  pts.push(x1 - c, y0);
+  if (c > 0) pts.push(x1, y0 + c);
+  pts.push(x1, y1 - c);
+  if (c > 0) pts.push(x1 - c, y1);
+  if (antKeepout && antKeepout.edge === "north") {
+    const ax0 = Math.max(x0 + c + 20, antKeepout.min_x_mil);
+    const ax1 = Math.min(x1 - c - 20, antKeepout.max_x_mil);
+    const ay0 = Math.min(y1 - 20, antKeepout.min_y_mil);
+    pts.push(ax1, y1, ax1, ay0, ax0, ay0, ax0, y1);
+  }
+  pts.push(x0 + c, y1);
+  if (c > 0) pts.push(x0, y1 - c);
+  pts.push(x0, y0 + c);
+  pts.push(x0 + c, y0);
+  return pts;
+}
+const outlinePoly = eda.pcb_MathPolygon.createPolygon(buildOctagonPts(bx0, by0, bx1, by1, cornerCh, null));
 await eda.pcb_PrimitivePolyline.create("", 11, outlinePoly, 10);
 
 phase = "m3Holes";
@@ -389,15 +417,50 @@ for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
   }
 }
 
-// Perimeter GND stitching vias (offset well clear of M3 mounting holes!)
-phase = "cornerVias";
-for (const [sx, sy] of [[bx0 + 360, by0 + 140], [bx1 - 360, by0 + 140], [bx0 + 360, by1 - 140], [bx1 - 360, by1 - 140]]) {
-  await addSpacedVia("GND", sx, sy);
+// Perimeter GND stitching vias (uniform ring around board, safely clear of M3 holes, pads, tracks, and RF antenna keepout!)
+phase = "stitchVias";
+const allCompPadsPre = [];
+for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
+  for (const p of (await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(c.getState_PrimitiveId())) || []) {
+    allCompPadsPre.push({ x: p.getState_X(), y: p.getState_Y() });
+  }
+}
+const antK = cfg.antennaKeepout || null;
+const inAnt = (x, y, pad) => {
+  if (!antK) return false;
+  const ax0 = antK.min_x_mil - pad;
+  const ax1 = antK.max_x_mil + pad;
+  const ay0 = antK.edge === "south" ? by0 : (antK.min_y_mil - pad);
+  const ay1 = antK.edge === "north" ? by1 : (antK.max_y_mil + pad);
+  return x >= ax0 && x <= ax1 && y >= ay0 && y <= ay1;
+};
+let stitchViaCount = 0;
+async function tryStitchGnd(vx, vy) {
+  if (inAnt(vx, vy, 80)) return;
+  if (m3Coords.some(([, mx, my]) => Math.hypot(mx - vx, my - vy) < 165)) return;
+  if (allCompPadsPre.some(p => Math.hypot(p.x - vx, p.y - vy) < 95)) return;
+  if (placedVias.some(v => Math.hypot(v.x - vx, v.y - vy) < 55)) return;
+  await addSpacedVia("GND", vx, vy);
+  stitchViaCount++;
+}
+for (let i = 1; i <= 5; i++) {
+  const sx = Math.round(bx0 + (bx1 - bx0) * (i / 6));
+  await tryStitchGnd(sx, by0 + 155);
+  await tryStitchGnd(sx, by1 - 155);
+}
+for (let j = 1; j <= 4; j++) {
+  const sy = Math.round(by0 + (by1 - by0) * (j / 5));
+  await tryStitchGnd(bx0 + 75, sy);
+  await tryStitchGnd(bx1 - 75, sy);
 }
 
-// ==================== 5. 4-LAYER / 2-LAYER SOLID COPPER POURS ====================
+// ==================== 5. 4-LAYER / 2-LAYER SOLID COPPER POURS (CHAMFERED + RF ANTENNA CUTOUT) ====================
 phase = "gndPour";
-const pourPoly = eda.pcb_MathPolygon.createPolygon([bx0 + 25, by0 + 25, "L", bx1 - 25, by0 + 25, bx1 - 25, by1 - 25, bx0 + 25, by1 - 25, bx0 + 25, by0 + 25]);
+const pourInset = 25;
+const pourCh = Math.max(0, Math.round(cornerCh - 0.586 * pourInset));
+const pourPoly = eda.pcb_MathPolygon.createPolygon(
+  buildOctagonPts(bx0 + pourInset, by0 + pourInset, bx1 - pourInset, by1 - pourInset, pourCh, antK)
+);
 if (cfg.copperLayers === 4) {
   await eda.pcb_PrimitivePour.create("GND", 15, pourPoly, undefined, false, "PLANE_GND_L15", 1, 10, false);
   await eda.pcb_PrimitivePour.create("3V3", 16, pourPoly, undefined, false, "PLANE_3V3_L16", 2, 10, false);
@@ -409,23 +472,34 @@ if (cfg.copperLayers === 4) {
 }
 await eda.pcb_PrimitivePour.rebuildAllCopperRegions();
 
-// ==================== 6. SILKGUARD S1-S6: ANTI-REVERSE + PER-PIN LABELS + POLARITY + COLLISION SOLVER ====================
+// ==================== 6. SILKGUARD S1-S6: ANTI-REVERSE + OUTER CORE PINOUT + PERIPHERAL PIN LABELS + POLARITY ====================
 phase = "antiReverseSilk";
+let topCorePinY = cfg.projBox ? cfg.projBox[3] - 100 : by1 - 200;
+const corePinLabels = cfg.corePinLabels || {};
 if (cfg.projBox) {
   const [px0, py0, px1, py1] = cfg.projBox;
   // Core-board footprint courtyard outline on TopSilk (Layer 3)
   const coreSilkPoly = eda.pcb_MathPolygon.createPolygon([px0, py0, "L", px1, py0, px1, py1, px0, py1, px0, py0]);
   await eda.pcb_PrimitivePolyline.create("", 3, coreSilkPoly, 6);
-  // Anti-reverse USB direction & Pin-1 markers (>= 40 mil, 6 mil stroke, safely clear of pads)
+  // Anti-reverse USB direction marker (>= 42 mil, 6 mil stroke, safely clear of pads & RF zone)
   const usbLabelY = cfg.usbEdge === "south" ? py0 - 125 : py1 + 75;
   const usbText = `USB SIDE (${(cfg.usbEdge || "NORTH").toUpperCase()}) - DO NOT REVERSE`;
   await eda.pcb_PrimitiveString.create(3, (px0 + px1) / 2 - 440, usbLabelY, usbText, "default", 45, 6, 3, 0, false, 0, false, false);
-  await eda.pcb_PrimitiveString.create(3, px0 - 190, py1 - 65, "PIN1", "default", 42, 6, 3, 0, false, 0, false, false);
+  // RF Antenna Keepout box + warning silkscreen when core board has an onboard RF antenna
+  if (antK) {
+    const ay0 = Math.max(by0 + 30, antK.min_y_mil);
+    const ay1 = Math.min(by1 - 30, antK.edge === "north" ? (by1 - 30) : antK.max_y_mil);
+    const rfPoly = eda.pcb_MathPolygon.createPolygon([antK.min_x_mil, ay0, "L", antK.max_x_mil, ay0, antK.max_x_mil, ay1, antK.min_x_mil, ay1, antK.min_x_mil, ay0]);
+    await eda.pcb_PrimitivePolyline.create("", 3, rfPoly, 6);
+    const rfMidX = (antK.min_x_mil + antK.max_x_mil) / 2;
+    await eda.pcb_PrimitiveString.create(3, rfMidX - 360, ay0 + 180, "RF ANTENNA KEEPOUT - NO COPPER", "default", 38, 6, 3, 0, false, 0, false, false);
+  }
 }
 const titleText = `DUPONTZERO ${cfg.caseId.toUpperCase()} ${cfg.copperLayers}L V1.0`;
-await eda.pcb_PrimitiveString.create(3, bx0 + 480, by0 + 70, titleText, "default", 50, 7, 3, 0, false, 0, false, false);
+await eda.pcb_PrimitiveString.create(3, bx0 + 380, by0 + 55, titleText, "default", 46, 7, 3, 0, false, 0, false, false);
+await eda.pcb_PrimitiveString.create(3, bx1 - 920, by0 + 55, "3V3 LOGIC / REV 1.0", "default", 42, 6, 3, 0, false, 0, false, false);
 
-// Rule S5: Per-pin legible silkscreen labels (36 mil / 6 mil stroke) beside EVERY peripheral module header!
+// Rule S5: Per-pin legible silkscreen labels on BOTH Core Sockets (outer gutter visible when plugged!) AND Peripheral Headers
 phase = "perPinSilk";
 const midBoardXSilk = (bx0 + bx1) / 2;
 function shortPinLabel(net) {
@@ -443,10 +517,30 @@ function shortPinLabel(net) {
   return u.slice(0, 4);
 }
 let addedPinSilks = 0;
+let addedCorePinSilks = 0;
 for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
   const ref = c.getState_Designator();
-  if (!ref || ref === "H_LEFT" || ref === "H_RIGHT") continue;
+  if (!ref) continue;
   const pins = (await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(c.getState_PrimitiveId())) || [];
+  // Core board sockets H_LEFT / H_RIGHT: print compact 35-mil pinout labels in OUTER gutter (visible even AFTER core board is plugged in!)
+  if ((ref === "H_LEFT" || ref === "H_RIGHT") && cfg.projBox) {
+    const [px0, , px1] = cfg.projBox;
+    const labelMap = corePinLabels[ref] || {};
+    for (const p of pins) {
+      const pnum = String(p.getState_PadNumber());
+      const lbl = labelMap[pnum];
+      if (!lbl) continue;
+      const py = p.getState_Y();
+      if (py > topCorePinY) topCorePinY = py;
+      const onLeft = p.getState_X() < midBoardXSilk;
+      const estW = Math.max(20, lbl.length * 35 * 0.58);
+      const lx = onLeft ? Math.round((px0 - 20 - estW) * 10) / 10 : Math.round((px1 + 20) * 10) / 10;
+      const ly = Math.round((py - 17) * 10) / 10;
+      await eda.pcb_PrimitiveString.create(3, lx, ly, lbl, "default", 35, 6, 3, 0, false, 0, false, false);
+      addedCorePinSilks++;
+    }
+    continue;
+  }
   // Rule S6: Explicit external polarity marker "+A" outside D_PWR anode
   if (ref === "D_PWR") {
     const anode = pins.find(p => String(p.getState_PadNumber()) === "2");
@@ -472,6 +566,10 @@ for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
     await eda.pcb_PrimitiveString.create(3, lx, ly, lbl, "default", 36, 6, 3, 0, false, 0, false, false);
     addedPinSilks++;
   }
+}
+if (cfg.projBox) {
+  const [px0] = cfg.projBox;
+  await eda.pcb_PrimitiveString.create(3, px0 - 125, topCorePinY + 75, "PIN1", "default", 40, 6, 3, 0, false, 0, false, false);
 }
 
 // Joint SilkGuard auto-solver: fix any tiny/inverted text & resolve pad or silk-to-silk overlaps
@@ -527,11 +625,72 @@ for (const s of (await eda.pcb_PrimitiveString?.getAll?.()) || []) {
 
 phase = "pcbSave";
 await eda.pcb_Document.save();
-return { imported, routedNets, addedPinSilks, movedSilk };
+return { imported, routedNets, addedPinSilks, addedCorePinSilks, stitchViaCount, movedSilk, cornerChamferMil: cornerCh };
 } catch (err) {
   throw Error(`[phase=${phase}] ${err?.message || err}`);
 }
 """
+
+
+def _short_core_pin_label(signal: str) -> str:
+    """Compact silkscreen pin name (<=4 chars) for outer-side core header legend."""
+    u = signal.strip().upper()
+    if u in ("3V3", "5V", "GND", "EN", "VBAT", "VIN"):
+        return u
+    if u == "NRST":
+        return "RST"
+    if u == "BOOT0":
+        return "BT0"
+    if u.startswith(("PA", "PB", "PC", "PD")) and u[2:].isdigit():
+        return u[1:]
+    if u.startswith("GPIO") and u[4:].isdigit():
+        return "G" + u[4:]
+    return u[:4]
+
+
+def _write_deliverables(
+    base_out: Path,
+    mated: dict[str, Any],
+    hdr_pin_nets: dict[str, dict[str, str]],
+    sch_parts: list[dict[str, Any]],
+    gate_report: dict[str, Any],
+) -> dict[str, str]:
+    """Export standardized Pinout.csv, BOM.csv, and DRC.json engineering deliverables."""
+    pinout_csv = base_out / "Pinout.csv"
+    with pinout_csv.open("w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["Header", "Pin", "Core_Signal", "Short_Silk", "Carrier_Net", "Domain", "X_mil", "Y_mil", "Status"])
+        for p in sorted(mated["pins"], key=lambda item: (item["header"], int(item["pin"]) if item["pin"].isdigit() else 999)):
+            net = hdr_pin_nets[p["header"]].get(p["pin"], "")
+            w.writerow([
+                p["header"],
+                p["pin"],
+                p["signal"],
+                _short_core_pin_label(p["signal"]),
+                net or "NC",
+                p["domain"],
+                p["x_mil"],
+                p["y_mil"],
+                "CONNECTED" if net else "NC_LOCKED",
+            ])
+
+    bom_csv = base_out / "BOM.csv"
+    grouped: dict[str, dict[str, Any]] = {}
+    for part in sch_parts:
+        lcsc = part.get("lcsc", "")
+        if not lcsc:
+            continue
+        rec = grouped.setdefault(lcsc, {"refs": [], "mpn": part.get("mpn", ""), "lcsc": lcsc, "uuid": part.get("uuid", "")})
+        rec["refs"].append(part["ref"])
+    with bom_csv.open("w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["Designators", "Qty", "MPN", "LCSC_Part", "Verified_UUID"])
+        for rec in sorted(grouped.values(), key=lambda r: r["refs"][0]):
+            w.writerow([" ".join(rec["refs"]), len(rec["refs"]), rec["mpn"], rec["lcsc"], rec["uuid"]])
+
+    drc_json = base_out / "DRC.json"
+    drc_json.write_text(json.dumps(gate_report, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"pinout_csv": str(pinout_csv), "bom_csv": str(bom_csv), "drc_json": str(drc_json)}
 
 
 def _load_core_board(name: str):
@@ -603,6 +762,8 @@ def build_and_verify_case(
                 underbody_max_height_mm=spec.underbody_max_height_mm,
                 pins=tuple(merged_pins),
                 holes_mil=ext_spec.holes_mil,
+                rf_antenna_edge=spec.rf_antenna_edge,
+                rf_antenna_depth_mil=spec.rf_antenna_depth_mil,
             )
             extracted_from_external = str(ext_core.resolve())
     mount = case_cfg.get("mount", "top_plug")
@@ -626,9 +787,11 @@ def build_and_verify_case(
 
     locked_targets: dict[str, dict[str, Any]] = {"H_LEFT": {}, "H_RIGHT": {}}
     hdr_pin_nets: dict[str, dict[str, str]] = {"H_LEFT": {}, "H_RIGHT": {}}
+    core_pin_labels: dict[str, dict[str, str]] = {"H_LEFT": {}, "H_RIGHT": {}}
     for p in mated["pins"]:
         hdr = p["header"]
         locked_targets[hdr][p["pin"]] = p
+        core_pin_labels[hdr][p["pin"]] = _short_core_pin_label(p["signal"])
         if p["signal"] in active_core_nets:
             hdr_pin_nets[hdr][p["pin"]] = active_core_nets[p["signal"]]
 
@@ -660,11 +823,16 @@ def build_and_verify_case(
     ]
     placed_for_interference: list[dict[str, Any]] = []
 
-    # Page 2: Peripheral headers + dedicated 100nF decoupling capacitor right beside EACH module header!
+    # Page 2: Functional-zone placement (isolate noisy PWM/motor on Left Wing vs sensitive ADC on Right Wing)
+    # + dedicated 100nF decoupling capacitor directly above Pin1(3V3)/Pin2(GND) of EACH module header!
+    left_count = 0
+    right_count = 0
     for idx, mod in enumerate(case_cfg["modules"]):
         hdr_part, pnets = _module_connector_and_pins(mod, orch["connections"])
         ref = mod.get("ref", f"J{idx + 1}")
         dec_ref = f"C_DEC{idx + 1}"
+        mtype = mod["type"].upper()
+        n_pins = max(len(pnets), 3)
         col = idx % 2
         row = idx // 2
         sx = 180 + col * 380
@@ -672,16 +840,26 @@ def build_and_verify_case(
         sch_parts.append({"ref": ref, "page": 2, **hdr_part, "schX": sx, "schY": sy, "pinNets": pnets})
         sch_parts.append({"ref": dec_ref, "page": 2, **VERIFIED_ONBOARD_PARTS["CAP_100NF"], "schX": sx + 190, "schY": sy, "pinNets": {"1": "3V3", "2": "GND"}})
 
-        if col == 0:
+        # Functional zoning: noisy PWM/switching -> Left Wing; sensitive ADC -> Right Wing; digital balanced
+        if mtype in ("PWM_MOTOR", "RELAY"):
+            wing = 0
+        elif mtype == "ADC":
+            wing = 1
+        else:
+            wing = 0 if left_count <= right_count else 1
+
+        if wing == 0:
             px, py = left_wing_x, left_y
-            dec_x = left_wing_x + 170.0
             left_y -= 650.0
+            left_count += 1
         else:
             px, py = right_wing_x, right_y
-            dec_x = right_wing_x - 170.0
             right_y -= 650.0
+            right_count += 1
+        # Close decoupling directly over Pin 1 (3V3) & Pin 2 (GND) of the horizontal header
+        dec_x = px - (n_pins - 2) * 50.0
         pcb_placements.append({"ref": ref, "x": px, "y": py, "rot": 0})
-        pcb_placements.append({"ref": dec_ref, "x": dec_x, "y": py + 170.0, "rot": 0})
+        pcb_placements.append({"ref": dec_ref, "x": dec_x, "y": py + 160.0, "rot": 0})
         placed_for_interference.append({"ref": ref, "x_mil": px, "y_mil": py, "height_mm": 8.5, "layer": mated["carrier_layer"]})
 
     # Add onboard verified I2C pull-ups (Page 2) aligned neatly at lower-right wing
@@ -708,6 +886,7 @@ def build_and_verify_case(
 
     copper_layers = int(case_cfg.get("layers", 4))
     multi_page = bool(case_cfg.get("multi_page", True))
+    corner_chamfer_mil = float(case_cfg.get("corner_chamfer_mil", 100.0))
     board_rect = [
         round(left_wing_x - 420.0, 1),
         round(proj["min_y_mil"] - 500.0, 1),
@@ -724,18 +903,21 @@ def build_and_verify_case(
                 "caseId": case_id,
                 "copperLayers": copper_layers,
                 "multiPage": multi_page,
+                "cornerChamferMil": corner_chamfer_mil,
                 "pcb": pcb_uuid,
                 "schematic": sch_uuid,
                 "sheet": sheet_uuid,
                 "schParts": sch_parts,
                 "schDirectLinks": sch_direct_links,
                 "lockedHeaderTargets": locked_targets,
+                "corePinLabels": core_pin_labels,
                 "pcbPlacements": pcb_placements,
                 "boardRect": board_rect,
                 "projBox": [proj["min_x_mil"], proj["min_y_mil"], proj["max_x_mil"], proj["max_y_mil"]],
+                "antennaKeepout": mated.get("antenna_keepout"),
                 "usbEdge": spec.usb_edge,
-                "leftCorridorX": round(proj["min_x_mil"] - 120.0, 1),
-                "rightCorridorX": round(proj["max_x_mil"] + 120.0, 1),
+                "leftCorridorX": round(proj["min_x_mil"] - 165.0, 1),
+                "rightCorridorX": round(proj["max_x_mil"] + 165.0, 1),
             },
             timeout_sec=220,
         )
@@ -763,6 +945,9 @@ def build_and_verify_case(
         work_dir=base_out,
     )
 
+    # 6b. Export standardized engineering deliverables (Pinout.csv, BOM.csv, DRC.json)
+    deliverables = _write_deliverables(base_out, mated, hdr_pin_nets, sch_parts, gate_report)
+
     # 7. Optional Case 02 fault-injection & automated rollback verification
     fault_demo = None
     if case_cfg.get("run_fault_injection_demo"):
@@ -772,12 +957,14 @@ def build_and_verify_case(
         "case_id": case_id,
         "eprj3": str(eprj3),
         "external_core_eprj3": extracted_from_external,
+        "deliverables": deliverables,
         "mating_summary": {
             "core_board": spec.name,
             "mount": mount,
             "locked_pin_count": coord_lock["locked_pin_count"],
             "lock_sha256": coord_lock["sha256"][:16],
             "mechanical_interference_count": len(mech_issues),
+            "rf_antenna_keepout": mated.get("antenna_keepout"),
         },
         "wiring_audit": orch["audit"],
         "onboard_bom": orch["onboard_bom"],

@@ -30,6 +30,8 @@ class CoreBoardSpec:
     underbody_max_height_mm: float
     pins: tuple[CorePin, ...]
     holes_mil: tuple[tuple[float, float, float], ...] = ()  # (x, y, drill_mil)
+    rf_antenna_edge: Literal["north", "south", "east", "west", "none"] = "none"
+    rf_antenna_depth_mil: float = 0.0
 
 
 def _rot2d(x: float, y: float, deg: float) -> tuple[float, float]:
@@ -117,6 +119,41 @@ def solve_mating(
             "reason": "USB cable plug clearance zone (no tall connectors or shrouds allowed)",
         }
 
+    antenna_keepout = None
+    if spec.rf_antenna_edge != "none" and spec.rf_antenna_depth_mil > 0:
+        a_edge_vec = {"north": (0.0, half_h), "south": (0.0, -half_h), "east": (half_w, 0.0), "west": (-half_w, 0.0)}[spec.rf_antenna_edge]
+        ax, ay = _rot2d(a_edge_vec[0] * mirror_x, a_edge_vec[1], rotation_deg)
+        aout_x, aout_y = _rot2d(
+            (1.0 if spec.rf_antenna_edge == "east" else -1.0 if spec.rf_antenna_edge == "west" else 0.0) * mirror_x,
+            (1.0 if spec.rf_antenna_edge == "north" else -1.0 if spec.rf_antenna_edge == "south" else 0.0),
+            rotation_deg,
+        )
+        # Keepout spans inside the RF overhang (clear of pins) outward to board edge
+        inward = min(220.0, spec.rf_antenna_depth_mil * 0.85)
+        outward = spec.rf_antenna_depth_mil
+        if abs(aout_y) >= abs(aout_x):
+            y_a = origin_y_mil + ay - aout_y * inward
+            y_b = origin_y_mil + ay + aout_y * outward
+            antenna_keepout = {
+                "edge": spec.rf_antenna_edge,
+                "min_x_mil": round(min(xs) - 40.0, 3),
+                "max_x_mil": round(max(xs) + 40.0, 3),
+                "min_y_mil": round(min(y_a, y_b), 3),
+                "max_y_mil": round(max(y_a, y_b), 3),
+                "reason": "RF/Wi-Fi/BLE antenna all-layer copper & component keepout zone",
+            }
+        else:
+            x_a = origin_x_mil + ax - aout_x * inward
+            x_b = origin_x_mil + ax + aout_x * outward
+            antenna_keepout = {
+                "edge": spec.rf_antenna_edge,
+                "min_x_mil": round(min(x_a, x_b), 3),
+                "max_x_mil": round(max(x_a, x_b), 3),
+                "min_y_mil": round(min(ys) - 40.0, 3),
+                "max_y_mil": round(max(ys) + 40.0, 3),
+                "reason": "RF/Wi-Fi/BLE antenna all-layer copper & component keepout zone",
+            }
+
     result = {
         "core_board": spec.name,
         "mount": mount,
@@ -127,6 +164,7 @@ def solve_mating(
         "holes": holes,
         "projection_keepout": projection_bbox,
         "usb_keepout": usb_keepout,
+        "antenna_keepout": antenna_keepout,
     }
     result["lock_guard"] = build_lock_fingerprint(mated_pins, holes)
     return result
@@ -217,6 +255,7 @@ def check_component_interference(
     issues = []
     proj = mated_plan["projection_keepout"]
     usb = mated_plan.get("usb_keepout")
+    ant = mated_plan.get("antenna_keepout")
     for part in placed_parts:
         x, y = float(part["x_mil"]), float(part["y_mil"])
         h_mm = float(part.get("height_mm", 0.0))
@@ -238,6 +277,13 @@ def check_component_interference(
                     "height_mm": h_mm,
                     "pos_mil": [x, y],
                 })
+        if ant and ant["min_x_mil"] <= x <= ant["max_x_mil"] and ant["min_y_mil"] <= y <= ant["max_y_mil"]:
+            issues.append({
+                "ref": part["ref"],
+                "type": "RF_ANTENNA_KEEPOUT_VIOLATION",
+                "height_mm": h_mm,
+                "pos_mil": [x, y],
+            })
     return issues
 
 
@@ -304,6 +350,8 @@ def builtin_esp32s3_devkitc1() -> CoreBoardSpec:
         usb_overhang_mil=350.0,
         underbody_max_height_mm=6.5,
         pins=tuple(pins),
+        rf_antenna_edge="north",
+        rf_antenna_depth_mil=260.0,
     )
 
 
@@ -344,11 +392,20 @@ def run_selftest() -> dict[str, Any]:
     )
     assert {c["type"] for c in collisions} == {"UNDERBODY_HEIGHT_COLLISION", "USB_PLUG_CORRIDOR_BLOCKED"}
 
+    # 6. Catch RF antenna keepout violation on ESP32-S3 wireless core board
+    esp = builtin_esp32s3_devkitc1()
+    esp_mated = solve_mating(esp, origin_x_mil=1800.0, origin_y_mil=1800.0, rotation_deg=0.0, mount="top_plug")
+    rf_hits = check_component_interference(
+        esp_mated,
+        [{"ref": "L_BUCK", "x_mil": 1800.0, "y_mil": 3180.0, "height_mm": 3.0, "layer": "TopLayer"}],
+    )
+    assert any(c["type"] == "RF_ANTENNA_KEEPOUT_VIOLATION" for c in rf_hits), f"Expected RF keepout hit, got {rf_hits}"
+
     return {
         "selftest": "PASSED",
         "core_board": spec.name,
         "locked_pins": top["lock_guard"]["locked_pin_count"],
         "fingerprint": top["lock_guard"]["sha256"][:16],
         "caught_mirror_error_count": wrong_mirror["violation_count"],
-        "caught_collisions": [c["type"] for c in collisions],
+        "caught_collisions": [c["type"] for c in collisions] + [c["type"] for c in rf_hits],
     }

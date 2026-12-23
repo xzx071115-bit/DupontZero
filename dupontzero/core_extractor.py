@@ -53,6 +53,7 @@ def parse_epcb2_geometry(project_or_epcb2: Path) -> dict[str, Any]:
     comp_attrs: dict[str, dict[str, Any]] = {}
     pad_nets: dict[tuple[str, str], str] = {}
     outlines: list[list[Any]] = []
+    silk_polys: list[list[Any]] = []
     tracks: list[dict[str, Any]] = []
     vias: list[dict[str, Any]] = []
     pours: list[dict[str, Any]] = []
@@ -119,6 +120,8 @@ def parse_epcb2_geometry(project_or_epcb2: Path) -> dict[str, Any]:
                 pass
         elif rtype == "POLY" and b and b.get("layerId") == 11 and b.get("path"):
             outlines.append(b["path"])
+        elif rtype == "POLY" and b and b.get("layerId") == 3 and b.get("path"):
+            silk_polys.append(b["path"])
         elif rtype == "LINE" and b:
             tracks.append({
                 "id": rid,
@@ -145,6 +148,7 @@ def parse_epcb2_geometry(project_or_epcb2: Path) -> dict[str, Any]:
                 "net": b.get("netName", ""),
                 "layer": b.get("layerId", 1),
                 "name": b.get("pourName", ""),
+                "path": b.get("path") or [],
             })
         elif rtype == "PAD" and b:
             # Free-standing PCB pads (e.g. M3 mounting holes!)
@@ -222,6 +226,7 @@ def parse_epcb2_geometry(project_or_epcb2: Path) -> dict[str, Any]:
         "epcb2": str(epcb2),
         "board_bbox_mil": list(bbox) if bbox else None,
         "outlines": outlines,
+        "silk_polys": silk_polys,
         "components": parsed_comps,
         "tracks": tracks,
         "vias": vias,
