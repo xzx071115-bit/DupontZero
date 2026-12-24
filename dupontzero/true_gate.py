@@ -197,6 +197,10 @@ const lines = ((await eda.pcb_PrimitiveLine.getAll()) || []).map(l => ({
   net: l.getState_Net(),
   layer: l.getState_Layer(),
   width: l.getState_LineWidth(),
+  x1: l.getState_StartX ? l.getState_StartX() : null,
+  y1: l.getState_StartY ? l.getState_StartY() : null,
+  x2: l.getState_EndX ? l.getState_EndX() : null,
+  y2: l.getState_EndY ? l.getState_EndY() : null,
 }));
 
 // 2f. Silkscreen strings (for SilkGuard S1-S4: readability, pad clearance, silk-to-silk collision, orientation)
@@ -282,6 +286,7 @@ def analyze_geometry_dfm(
     min_hole_edge_mil: float = 11.8,
     min_silk_font_mil: float = 35.0,
     min_silk_stroke_mil: float = 5.5,
+    rf_antenna_keepout: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Deterministic DFM & SilkGuard checks: hole clearance, diff-pair symmetry, silk readability/pad/silk-to-silk/orientation."""
     # 1. Collect all physical drills (vias + THT/NPTH pads)
@@ -406,11 +411,37 @@ def analyze_geometry_dfm(
                     "layer": sa.get("layer"),
                 })
 
+    # 4. RF / Wi-Fi / BLE antenna all-layer keepout intrusion audit (0 pads / 0 vias / 0 tracks allowed!)
+    rf_violations: list[dict[str, Any]] = []
+    if rf_antenna_keepout:
+        rx0 = float(rf_antenna_keepout["min_x_mil"])
+        rx1 = float(rf_antenna_keepout["max_x_mil"])
+        edge = str(rf_antenna_keepout.get("edge") or "")
+        ry0 = float("-inf") if edge == "south" else float(rf_antenna_keepout["min_y_mil"])
+        ry1 = float("inf") if edge == "north" else float(rf_antenna_keepout["max_y_mil"])
+
+        def _in_rf(px: float, py: float) -> bool:
+            return rx0 <= px <= rx1 and ry0 <= py <= ry1
+
+        for v in vias:
+            if _in_rf(float(v["x"]), float(v["y"])):
+                rf_violations.append({"kind": "VIA", "id": v.get("id"), "net": v.get("net"), "pos": [v["x"], v["y"]]})
+        for p in pads:
+            if _in_rf(float(p["x"]), float(p["y"])):
+                rf_violations.append({"kind": "PAD", "id": f"{p.get('ref')}.{p.get('pin')}", "net": p.get("net"), "pos": [p["x"], p["y"]]})
+        for ln in lines:
+            if ln.get("x1") is not None and ln.get("x2") is not None:
+                x1, y1, x2, y2 = float(ln["x1"]), float(ln["y1"]), float(ln["x2"]), float(ln["y2"])
+                if _in_rf(x1, y1) or _in_rf(x2, y2) or _in_rf((x1 + x2) / 2.0, (y1 + y2) / 2.0):
+                    rf_violations.append({"kind": "TRACK", "id": ln.get("id"), "net": ln.get("net"), "layer": ln.get("layer")})
+
     return {
         "drill_count": len(drills),
         "hole_to_hole_violations": hole_violations[:50],
         "hole_to_hole_violation_count": len(hole_violations),
         "diff_pair_asymmetry": diff_asymmetry,
+        "rf_keepout_violation_count": len(rf_violations),
+        "rf_keepout_violations": rf_violations[:30],
         "silk_count": len(silk_entries),
         "silk_over_pad_count": len(silk_overlaps),
         "silk_over_pad_items": silk_overlaps[:50],
@@ -463,6 +494,7 @@ def run_true_gate(
     project_eprj3: Path,
     lock_guard_baseline: dict[str, Any] | None = None,
     expected_bom_lcsc: dict[str, int] | None = None,
+    rf_antenna_keepout: dict[str, Any] | None = None,
     eda_exe: str | None = None,
     work_dir: Path | None = None,
 ) -> dict[str, Any]:
@@ -496,7 +528,13 @@ def run_true_gate(
     # 3. Compare Session A post-rebuild pours vs Session B freshly reopened pours
     reopen_copper_consistent = rebuild_res["after"] == audit_res["pours"]
     drc_items = _extract_drc_items(audit_res["drcRaw"])
-    dfm = analyze_geometry_dfm(audit_res["pads"], audit_res["vias"], audit_res["lines"], audit_res["strings"])
+    dfm = analyze_geometry_dfm(
+        audit_res["pads"],
+        audit_res["vias"],
+        audit_res["lines"],
+        audit_res["strings"],
+        rf_antenna_keepout=rf_antenna_keepout,
+    )
 
     lock_result = None
     if lock_guard_baseline is not None:
@@ -541,6 +579,7 @@ def run_true_gate(
         and len(drc_items) == 0
         and dfm["hole_to_hole_violation_count"] == 0
         and len(dfm["diff_pair_asymmetry"]) == 0
+        and dfm["rf_keepout_violation_count"] == 0
         and dfm["silk_over_pad_count"] == 0
         and dfm["silk_too_small_count"] == 0
         and dfm["silk_to_silk_overlap_count"] == 0
@@ -582,10 +621,11 @@ def run_selftest() -> dict[str, Any]:
         vias=[
             {"id": "v1", "net": "GND", "x": 200.0, "y": 200.0, "drill": 12.0, "diameter": 20.0},
             {"id": "v2", "net": "3V3", "x": 220.0, "y": 200.0, "drill": 12.0, "diameter": 20.0},
+            {"id": "v_rf", "net": "GND", "x": 1800.0, "y": 3505.0, "drill": 12.0, "diameter": 20.0},
         ],
         lines=[
-            {"id": "l1", "net": "USB_DP", "layer": 1, "width": 5.0},
-            {"id": "l2", "net": "USB_DM", "layer": 1, "width": 5.5},
+            {"id": "l1", "net": "USB_DP", "layer": 1, "width": 5.0, "x1": 0, "y1": 0, "x2": 10, "y2": 0},
+            {"id": "l2", "net": "USB_DM", "layer": 1, "width": 5.5, "x1": 0, "y1": 20, "x2": 10, "y2": 20},
         ],
         strings=[
             {"id": "s1", "text": "U1", "layer": 3, "x": 95.0, "y": 95.0, "fontSize": 40.0, "lineWidth": 6.0, "rotation": 0, "alignMode": 3},
@@ -593,9 +633,11 @@ def run_selftest() -> dict[str, Any]:
             {"id": "s3", "text": "RST", "layer": 3, "x": 700.0, "y": 700.0, "fontSize": 40.0, "lineWidth": 6.0, "rotation": 0, "alignMode": 3},
             {"id": "s4", "text": "SW2", "layer": 3, "x": 710.0, "y": 710.0, "fontSize": 40.0, "lineWidth": 6.0, "rotation": 180, "alignMode": 3},
         ],
+        rf_antenna_keepout={"edge": "north", "min_x_mil": 1210.0, "max_x_mil": 2390.0, "min_y_mil": 2940.0, "max_y_mil": 3420.0},
     )
     assert dfm["hole_to_hole_violation_count"] == 1 and dfm["hole_to_hole_violations"][0]["edge_mil"] == 8.0
     assert len(dfm["diff_pair_asymmetry"]) == 1
+    assert dfm["rf_keepout_violation_count"] == 1 and dfm["rf_keepout_violations"][0]["id"] == "v_rf"
     assert dfm["silk_over_pad_count"] == 1 and dfm["silk_over_pad_items"][0]["text"] == "U1"
     assert dfm["silk_too_small_count"] == 1 and dfm["silk_too_small_items"][0]["text"] == "R1"
     assert dfm["silk_to_silk_overlap_count"] == 1
@@ -608,6 +650,7 @@ def run_selftest() -> dict[str, Any]:
         "selftest": "PASSED",
         "caught_hole_edge_mil": dfm["hole_to_hole_violations"][0]["edge_mil"],
         "caught_diff_asymmetry": dfm["diff_pair_asymmetry"][0]["pair"],
+        "caught_rf_keepout_intruder": dfm["rf_keepout_violations"][0]["id"],
         "caught_silk_defects": {
             "over_pad": dfm["silk_over_pad_items"][0]["text"],
             "too_small_blurry": dfm["silk_too_small_items"][0]["text"],

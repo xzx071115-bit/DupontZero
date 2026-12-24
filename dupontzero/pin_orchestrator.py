@@ -5,17 +5,18 @@ from dataclasses import dataclass
 from typing import Any, Iterable
 
 # Verified LCSC parts from本机 JLCEDA Pro 4.1.128 live CLI queries (see specs/stm32_min_system_spec.md)
-VERIFIED_ONBOARD_PARTS: dict[str, dict[str, str]] = {
-    "LDO_3V3": {"mpn": "AMS1117-3.3", "lcsc": "C6186", "uuid": "9f9c6cb41c7449fd8acf96aceed2661a", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"},
-    "USBC_16P": {"mpn": "TYPE-C-31-M-12", "lcsc": "C165948", "uuid": "74d31c19993b4b9581f3175a7da4b280", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"},
-    "RES_5K1": {"mpn": "0603WAF5101T5E", "lcsc": "C23186", "uuid": "b5d09b57bc354a60b86d6a6308651647", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"},
-    "RES_10K": {"mpn": "0603WAF1002T5E", "lcsc": "C25804", "uuid": "b948db94476e4027ac8953235755ec96", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"},
-    "RES_1K": {"mpn": "0603WAF1001T5E", "lcsc": "C21190", "uuid": "18db11499a04403ba8c98e2f7a687fbc", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"},
-    "CAP_100NF": {"mpn": "CL10B104KB8NNNC", "lcsc": "C1591", "uuid": "ac7072e4a0764739a31216c96ed3c9cc", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"},
-    "CAP_10UF": {"mpn": "CL10A106KP8NNNC", "lcsc": "C19702", "uuid": "80646d555bcf4558bdde69f7f0e5dc8d", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"},
-    "CAP_22UF": {"mpn": "CL21A226MQQNNNE", "lcsc": "C5674", "uuid": "bd7fb2878742413681bf9078e92c4e10", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"},
-    "LED_GREEN": {"mpn": "KT-0603G", "lcsc": "C12624", "uuid": "17e44128d9844dfbbaa973c52676ba94", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"},
-    "SW_RESET": {"mpn": "TS-1187A-B-A-B", "lcsc": "C318884", "uuid": "9b1d934c3e3a4920af227bab22a915b2", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87"},
+# Includes BOMGuard cost-performance, electrical quality, and durability derating metadata.
+VERIFIED_ONBOARD_PARTS: dict[str, dict[str, Any]] = {
+    "LDO_3V3": {"mpn": "AMS1117-3.3", "lcsc": "C6186", "uuid": "9f9c6cb41c7449fd8acf96aceed2661a", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87", "tier": "JLC_BASIC", "kind": "LDO", "dropout_v": 1.1, "rated_v": 15.0, "temp_c": "-40~125"},
+    "USBC_16P": {"mpn": "TYPE-C-31-M-12", "lcsc": "C165948", "uuid": "74d31c19993b4b9581f3175a7da4b280", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87", "tier": "JLC_EXTENDED", "kind": "CONN", "temp_c": "-30~85"},
+    "RES_5K1": {"mpn": "0603WAF5101T5E", "lcsc": "C23186", "uuid": "b5d09b57bc354a60b86d6a6308651647", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87", "tier": "JLC_BASIC", "kind": "RES", "pkg": "0603", "tol_pct": 1.0, "rated_mw": 100, "temp_c": "-55~155"},
+    "RES_10K": {"mpn": "0603WAF1002T5E", "lcsc": "C25804", "uuid": "b948db94476e4027ac8953235755ec96", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87", "tier": "JLC_BASIC", "kind": "RES", "pkg": "0603", "tol_pct": 1.0, "rated_mw": 100, "temp_c": "-55~155"},
+    "RES_1K": {"mpn": "0603WAF1001T5E", "lcsc": "C21190", "uuid": "18db11499a04403ba8c98e2f7a687fbc", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87", "tier": "JLC_BASIC", "kind": "RES", "pkg": "0603", "tol_pct": 1.0, "rated_mw": 100, "temp_c": "-55~155"},
+    "CAP_100NF": {"mpn": "CL10B104KB8NNNC", "lcsc": "C1591", "uuid": "ac7072e4a0764739a31216c96ed3c9cc", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87", "tier": "JLC_BASIC", "kind": "CAP", "pkg": "0603", "dielectric": "X7R", "rated_v": 50.0, "temp_c": "-55~125"},
+    "CAP_10UF": {"mpn": "CL10A106KP8NNNC", "lcsc": "C19702", "uuid": "80646d555bcf4558bdde69f7f0e5dc8d", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87", "tier": "JLC_BASIC", "kind": "CAP", "pkg": "0603", "dielectric": "X5R", "rated_v": 10.0, "temp_c": "-55~85"},
+    "CAP_22UF": {"mpn": "CL21A226MQQNNNE", "lcsc": "C5674", "uuid": "bd7fb2878742413681bf9078e92c4e10", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87", "tier": "JLC_BASIC", "kind": "CAP", "pkg": "0805", "dielectric": "X5R", "rated_v": 10.0, "temp_c": "-55~85"},
+    "LED_GREEN": {"mpn": "KT-0603G", "lcsc": "C12624", "uuid": "17e44128d9844dfbbaa973c52676ba94", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87", "tier": "JLC_BASIC", "kind": "LED", "pkg": "0603", "temp_c": "-40~85"},
+    "SW_RESET": {"mpn": "TS-1187A-B-A-B", "lcsc": "C318884", "uuid": "9b1d934c3e3a4920af227bab22a915b2", "libraryUuid": "0819f05c4eef4c71ace90d822a990e87", "tier": "JLC_BASIC", "kind": "SW", "temp_c": "-30~85"},
 }
 
 
@@ -289,6 +290,69 @@ def audit_wiring(
     }
 
 
+def audit_bom_reliability(
+    bom_items: Iterable[dict[str, Any]],
+    rail_voltage_v: float = 3.3,
+    battery_powered: bool = False,
+) -> dict[str, Any]:
+    """
+    BOMGuard B1-B5: Enforce cost-performance (JLC Basic preference), electrical quality (no Y5V/Z5U, 1% resistors),
+    and durability derating (capacitor rated_v >= 2x operating rail, no high-dropout LDO on battery).
+    """
+    errors: list[dict[str, Any]] = []
+    warnings: list[dict[str, Any]] = []
+    basic_count = 0
+    total_count = 0
+
+    for item in bom_items:
+        total_count += 1
+        mpn = str(item.get("mpn") or item.get("role") or "UNKNOWN")
+        kind = str(item.get("kind") or "").upper()
+        tier = str(item.get("tier") or "").upper()
+        if tier == "JLC_BASIC":
+            basic_count += 1
+        elif tier == "EOL":
+            errors.append({"code": "OBSOLETE_EOL_PART", "mpn": mpn, "detail": "Replace EOL/NRND component with active stocked part"})
+
+        if kind == "CAP":
+            diel = str(item.get("dielectric") or "").upper()
+            if diel in ("Y5V", "Z5U"):
+                errors.append({"code": "POOR_CAP_DIELECTRIC", "mpn": mpn, "dielectric": diel, "fix": "Use X7R/X5R for decoupling or C0G/NP0 for precision"})
+            rated_v = float(item.get("rated_v") or 0.0)
+            op_v = float(item.get("rail_v") or rail_voltage_v)
+            if rated_v > 0 and rated_v < op_v * 2.0:
+                errors.append({
+                    "code": "CAP_VOLTAGE_DERATING_VIOLATION",
+                    "mpn": mpn,
+                    "rated_v": rated_v,
+                    "operating_v": op_v,
+                    "min_required_v": round(op_v * 2.0, 1),
+                })
+
+        if kind == "RES":
+            tol = float(item.get("tol_pct") or 1.0)
+            if tol > 1.0:
+                warnings.append({"code": "LOW_PRECISION_RESISTOR", "mpn": mpn, "tol_pct": tol, "fix": "Prefer 1% 0603 JLC Basic resistors"})
+
+        if kind == "LDO" and battery_powered and float(item.get("dropout_v") or 0.0) >= 0.8:
+            errors.append({
+                "code": "HIGH_DROPOUT_LDO_ON_BATTERY",
+                "mpn": mpn,
+                "dropout_v": item.get("dropout_v"),
+                "fix": "Use low-dropout (<250mV) LDO or high-efficiency buck/buck-boost for battery supply",
+            })
+
+    basic_ratio = round(basic_count / total_count, 3) if total_count else 1.0
+    return {
+        "passed": len(errors) == 0,
+        "total_bom_lines": total_count,
+        "jlc_basic_lines": basic_count,
+        "jlc_basic_ratio": basic_ratio,
+        "errors": errors,
+        "warnings": warnings,
+    }
+
+
 def orchestrate_modules(profile: CorePinoutProfile, modules: list[dict[str, Any]]) -> dict[str, Any]:
     """Deterministically assign conflict-free pins for common I2C/UART/ADC/PWM/GPIO modules and emit verified onboard BOM."""
     taken: set[str] = set()
@@ -357,23 +421,25 @@ def orchestrate_modules(profile: CorePinoutProfile, modules: list[dict[str, Any]
             pin = alloc("GPIO")
             connections.append({"module": mname, "module_pin": "SIG", "module_domain": "3V3", "core_pin": pin, "net": f"{mname}_SIG"})
 
-    # Auto-add verified onboard support BOM (I2C pull-ups + decoupling + power LED + Type-C CC)
+    # Auto-add verified onboard support BOM (I2C pull-ups + decoupling + power LED; all JLC Basic 0603)
     has_i2c = i2c_scl_pin is not None
     if has_i2c:
         onboard_bom.append({"role": "I2C1_SCL/SDA pull-ups (2x)", "qty": 2, **VERIFIED_ONBOARD_PARTS["RES_10K"]})
     onboard_bom.extend([
-        {"role": "Per-module 3V3 decoupling (100nF)", "qty": max(2, len(modules)), **VERIFIED_ONBOARD_PARTS["CAP_100NF"]},
-        {"role": "Carrier 3V3 bulk filter (10uF)", "qty": 1, **VERIFIED_ONBOARD_PARTS["CAP_10UF"]},
+        {"role": "Per-module decoupling (100nF X7R 50V)", "qty": max(1, len(modules)), **VERIFIED_ONBOARD_PARTS["CAP_100NF"]},
+        {"role": "Carrier bulk filter (10uF X5R 10V)", "qty": 1, **VERIFIED_ONBOARD_PARTS["CAP_10UF"]},
         {"role": "Power indicator LED (green 0603)", "qty": 1, **VERIFIED_ONBOARD_PARTS["LED_GREEN"]},
-        {"role": "Power LED current limit (1k)", "qty": 1, **VERIFIED_ONBOARD_PARTS["RES_1K"]},
+        {"role": "Power LED current limit (1k 1%)", "qty": 1, **VERIFIED_ONBOARD_PARTS["RES_1K"]},
     ])
 
     audit = audit_wiring(profile, connections, modules=modules, has_i2c_pullups=has_i2c)
+    bom_guard = audit_bom_reliability(onboard_bom, rail_voltage_v=3.3 if profile.logic_domain == "3V3" else 5.0)
     return {
         "board": profile.board_name,
         "connections": connections,
         "onboard_bom": onboard_bom,
         "audit": audit,
+        "bom_guard": bom_guard,
     }
 
 
@@ -417,10 +483,24 @@ def run_selftest() -> dict[str, Any]:
     }, caught
     assert any(w["code"] == "MISSING_I2C_PULLUP" for w in bad_audit["warnings"])
 
+    # BOMGuard selftest: valid onboard BOM must be 100% JLC_BASIC & pass derating; bad BOM must be blocked
+    assert stm_plan["bom_guard"]["passed"] and stm_plan["bom_guard"]["jlc_basic_ratio"] == 1.0
+    bad_bom = audit_bom_reliability(
+        [
+            {"mpn": "CHEAP_Y5V_6V3", "kind": "CAP", "dielectric": "Y5V", "rated_v": 6.3, "rail_v": 5.0},
+            {"mpn": "AMS1117-3.3", "kind": "LDO", "dropout_v": 1.1},
+        ],
+        rail_voltage_v=5.0,
+        battery_powered=True,
+    )
+    bom_caught = {e["code"] for e in bad_bom["errors"]}
+    assert bom_caught == {"POOR_CAP_DIELECTRIC", "CAP_VOLTAGE_DERATING_VIOLATION", "HIGH_DROPOUT_LDO_ON_BATTERY"}, bom_caught
+
     return {
         "selftest": "PASSED",
         "stm32_connections": len(stm_plan["connections"]),
         "esp32s3_connections": len(esp_plan["connections"]),
         "caught_fault_codes": sorted(caught),
         "caught_warning_codes": [w["code"] for w in bad_audit["warnings"]],
+        "caught_bom_guard_codes": sorted(bom_caught),
     }

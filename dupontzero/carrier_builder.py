@@ -58,12 +58,18 @@ for (let i = 0; i < 15; i++) {
 }
 
 async function openDoc(uuid) {
-  for (let i = 0; i < 3; i++) {
-    const tab = await eda.dmt_EditorControl.openDocument(uuid);
-    if (tab && await eda.dmt_EditorControl.waitForDocumentReady(tab, 20000)) return;
-    await sleep(400);
+  let lastErr;
+  for (let i = 0; i < 6; i++) {
+    try {
+      await eda.dmt_Project.waitForReady();
+      const tab = await eda.dmt_EditorControl.openDocument(uuid);
+      if (tab && await eda.dmt_EditorControl.waitForDocumentReady(tab, 20000)) return;
+    } catch (e) {
+      lastErr = e;
+    }
+    await sleep(700);
   }
-  throw Error("Could not open doc: " + uuid);
+  throw Error("Could not open doc: " + uuid + (lastErr ? " (" + (lastErr.message || lastErr) + ")" : ""));
 }
 
 // ==================== 1. MULTI-PAGE MODULAR SCHEMATIC PHASE ====================
@@ -80,7 +86,7 @@ if (cfg.multiPage && cfg.schParts.some(p => (p.page || 1) === 2)) {
   if (pageInfos.length < 2) {
     await eda.dmt_Schematic.createSchematicPage(cfg.schematic);
     await eda.dmt_Project.waitForReady();
-    await sleep(600);
+    await sleep(1000);
     pageInfos = await eda.dmt_Schematic.getAllSchematicPagesInfo();
   }
   const p2 = pageInfos.find(p => p.uuid !== page1Uuid);
@@ -498,8 +504,9 @@ if (cfg.projBox) {
   }
 }
 const titleText = `DUPONTZERO ${cfg.caseId.toUpperCase()} ${cfg.copperLayers}L V1.0`;
+const logicSpec = `${(cfg.logicDomain || "3V3").toUpperCase()} LOGIC / REV 1.0`;
 await eda.pcb_PrimitiveString.create(3, bx0 + 380, by0 + 55, titleText, "default", 46, 7, 3, 0, false, 0, false, false);
-await eda.pcb_PrimitiveString.create(3, bx1 - 920, by0 + 55, "3V3 LOGIC / REV 1.0", "default", 42, 6, 3, 0, false, 0, false, false);
+await eda.pcb_PrimitiveString.create(3, bx1 - 920, by0 + 55, logicSpec, "default", 42, 6, 3, 0, false, 0, false, false);
 
 // Rule S5: Per-pin legible silkscreen labels on BOTH Core Sockets (outer gutter visible when plugged!) AND Peripheral Headers
 phase = "perPinSilk";
@@ -520,6 +527,7 @@ function shortPinLabel(net) {
 }
 let addedPinSilks = 0;
 let addedCorePinSilks = 0;
+let pin1Anchor = null;
 for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
   const ref = c.getState_Designator();
   if (!ref) continue;
@@ -536,6 +544,9 @@ for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
       if (py > topCorePinY) topCorePinY = py;
       const px = p.getState_X();
       const onLeft = px < midBoardXSilk;
+      if (ref === "H_LEFT" && pnum === "1") {
+        pin1Anchor = { px, py, onLeft };
+      }
       const estW = Math.max(20, lbl.length * 35 * 0.58);
       const lx = onLeft
         ? Math.round((Math.min(px0 - 20, px - 105) - estW) * 10) / 10
@@ -573,8 +584,13 @@ for (const c of (await eda.pcb_PrimitiveComponent.getAll()) || []) {
   }
 }
 if (cfg.projBox) {
-  const [px0] = cfg.projBox;
-  await eda.pcb_PrimitiveString.create(3, px0 - 125, topCorePinY + 75, "PIN1", "default", 40, 6, 3, 0, false, 0, false, false);
+  const [px0, , px1] = cfg.projBox;
+  // Place PIN1 dynamically on whichever side H_LEFT.1 actually sits (handles both top_plug and X-mirrored bottom_plug!)
+  const pin1X = pin1Anchor
+    ? (pin1Anchor.onLeft ? Math.min(px0 - 20, pin1Anchor.px - 105) - 96 : Math.max(px1 + 20, pin1Anchor.px + 105))
+    : (px0 - 125);
+  const pin1Y = (pin1Anchor ? pin1Anchor.py : topCorePinY) + 75;
+  await eda.pcb_PrimitiveString.create(3, Math.round(pin1X * 10) / 10, pin1Y, "PIN1", "default", 40, 6, 3, 0, false, 0, false, false);
 }
 
 // Joint SilkGuard auto-solver: fix any tiny/inverted text & resolve pad or silk-to-silk overlaps
@@ -708,21 +724,24 @@ def _load_core_board(name: str):
 
 def _module_connector_and_pins(mod: dict[str, Any], conns: list[dict[str, Any]]) -> tuple[dict[str, str], dict[str, str]]:
     mtype = mod["type"].upper()
+    pwr = mod.get("domain", "3V3").upper()
+    if pwr not in ("3V3", "5V"):
+        pwr = "3V3"
     mconns = [c for c in conns if c["module"] == mod["name"]]
     if mtype == "I2C":
-        order = ["3V3", "GND", "SCL", "SDA"]
+        order = [pwr, "GND", "SCL", "SDA"]
         hdr = VERIFIED_CONNECTORS["HDR_M_4P"]
     elif mtype == "UART":
-        order = ["3V3", "GND", "TXD", "RXD"]
+        order = [pwr, "GND", "TXD", "RXD"]
         hdr = VERIFIED_CONNECTORS["HDR_M_4P"]
     elif mtype == "PWM_MOTOR":
-        order = ["3V3", "GND", "PWMA", "AIN1", "AIN2"]
+        order = [pwr, "GND", "PWMA", "AIN1", "AIN2"]
         hdr = VERIFIED_CONNECTORS["HDR_M_5P"]
     elif mtype == "ADC":
-        order = ["3V3", "GND", "AIN"]
+        order = [pwr, "GND", "AIN"]
         hdr = VERIFIED_CONNECTORS["HDR_M_3P"]
     else:
-        order = ["3V3", "GND", "SIG"]
+        order = [pwr, "GND", "SIG"]
         hdr = VERIFIED_CONNECTORS["HDR_M_3P"]
     pin_nets = {}
     for idx, pname in enumerate(order, start=1):
@@ -777,10 +796,12 @@ def build_and_verify_case(
     # 1. Solve exact mating coordinates & LockGuard fingerprint
     mated = solve_mating(spec, origin_x, origin_y, rotation_deg=0.0, mount=mount)
 
-    # 2. Orchestrate conflict-free pins & verified onboard BOM
+    # 2. Orchestrate conflict-free pins & verified BOMGuard-checked onboard BOM
     orch = orchestrate_modules(profile, case_cfg["modules"])
     if not orch["audit"]["passed"]:
         raise RuntimeError(f"Pin orchestration failed audit: {orch['audit']}")
+    if not orch["bom_guard"]["passed"]:
+        raise RuntimeError(f"BOMGuard reliability/derating audit failed: {orch['bom_guard']}")
 
     # 3. Map core-board signals onto H_LEFT / H_RIGHT pins (only active rails/signals with >=2 pins on carrier!)
     used_domains = {m.get("domain", "3V3").upper() for m in case_cfg["modules"]}
@@ -842,8 +863,11 @@ def build_and_verify_case(
         row = idx // 2
         sx = 180 + col * 380
         sy = 560 - row * 220
+        mod_pwr = mod.get("domain", "3V3").upper()
+        if mod_pwr not in ("3V3", "5V"):
+            mod_pwr = "3V3"
         sch_parts.append({"ref": ref, "page": 2, **hdr_part, "schX": sx, "schY": sy, "pinNets": pnets})
-        sch_parts.append({"ref": dec_ref, "page": 2, **VERIFIED_ONBOARD_PARTS["CAP_100NF"], "schX": sx + 190, "schY": sy, "pinNets": {"1": "3V3", "2": "GND"}})
+        sch_parts.append({"ref": dec_ref, "page": 2, **VERIFIED_ONBOARD_PARTS["CAP_100NF"], "schX": sx + 190, "schY": sy, "pinNets": {"1": mod_pwr, "2": "GND"}})
 
         # Functional zoning: noisy PWM/switching -> Left Wing; sensitive ADC -> Right Wing; digital balanced
         if mtype in ("PWM_MOTOR", "RELAY"):
@@ -909,6 +933,7 @@ def build_and_verify_case(
                 "copperLayers": copper_layers,
                 "multiPage": multi_page,
                 "cornerChamferMil": corner_chamfer_mil,
+                "logicDomain": profile.logic_domain,
                 "pcb": pcb_uuid,
                 "schematic": sch_uuid,
                 "sheet": sheet_uuid,
@@ -941,11 +966,12 @@ def build_and_verify_case(
         if lcsc:
             expected_bom_counts[lcsc] = expected_bom_counts.get(lcsc, 0) + 1
 
-    # 6. Run real two-session reopen TrueGate + LockGuard + BOM-to-PCB verification
+    # 6. Run real two-session reopen TrueGate + LockGuard + RF Keepout + BOM-to-PCB verification
     gate_report = run_true_gate(
         eprj3,
         lock_guard_baseline=coord_lock,
         expected_bom_lcsc=expected_bom_counts,
+        rf_antenna_keepout=mated.get("antenna_keepout"),
         eda_exe=eda_exe,
         work_dir=base_out,
     )
@@ -972,6 +998,7 @@ def build_and_verify_case(
             "rf_antenna_keepout": mated.get("antenna_keepout"),
         },
         "wiring_audit": orch["audit"],
+        "bom_guard": orch["bom_guard"],
         "onboard_bom": orch["onboard_bom"],
         "build_info": build_info,
         "true_gate": gate_report,
