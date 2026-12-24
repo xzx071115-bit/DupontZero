@@ -182,10 +182,10 @@
   <div class="grid3">
     <div class="card" style="margin-bottom:0;">
       <h3>Case 01 · STM32F103C8T6 4层底板</h3>
-      <p style="font-size:13px;color:var(--muted);">双页模块化原理图（标准 Power/Ground 符号）+ 免费 4 层叠层 + 4×M3 孔 + 每模块就近 100nF 去耦 + 逐针丝印。</p>
+      <p style="font-size:13px;color:var(--muted);">双页模块化原理图 + 免费 4 层叠层 + 45° 钝角板框 + 40 针主排母外侧逐针丝印 + 100% 嘉立创基础库就近去耦。</p>
       <div class="metrics">
         <span class="m">40 针误差 0.0 mil</span>
-        <span class="m">BOM 15/15 匹配</span>
+        <span class="m">BOM 15/15 基础库</span>
         <span class="m">0 飞线 / 0 DRC</span>
         <span class="m">SilkGuard 0 违规</span>
       </div>
@@ -194,21 +194,22 @@
 
     <div class="card" style="margin-bottom:0;">
       <h3>Case 02 · 反插/漂移异常拦截基准</h3>
-      <p style="font-size:13px;color:var(--muted);">实测拦截底插未镜像（80 违规）、USB 遮挡、电气冲突，并在真实 .eprj3 注入 +5.0 mil 排母漂移后自动回滚清零。</p>
+      <p style="font-size:13px;color:var(--muted);">实测拦截底插未镜像（80 违规）、USB 遮挡、电气冲突，并在真实 .eprj3 注入 +5.0 mil 排母漂移后自动回滚清零，输出 CSV 交付包。</p>
       <div class="metrics">
         <span class="m">80 条反插阻断</span>
         <span class="m">+5.0 mil 实时拦截</span>
         <span class="m">自动回滚 0.0 mil</span>
+        <span class="m">40 针外侧全标</span>
       </div>
       <a class="btn primary" href="case02_report.html">打开 Case 02 拦截与回滚实证 →</a>
     </div>
 
     <div class="card" style="margin-bottom:0;">
       <h3>Case 03 · ESP32-S3 44针 4层底板</h3>
-      <p style="font-size:13px;color:var(--muted);">自动避开全部 Strapping（GPIO0/3/45/46）与 Octal PSRAM（GPIO35-37），跨核心板零误差 4 层成板与丝印签核。</p>
+      <p style="font-size:13px;color:var(--muted);">自动避开 Strapping/PSRAM、北侧 RF 天线 4 层全铜挖空 + 0 闯入门禁、PWM 与 ADC 异侧隔离、44 针主排母外侧逐针丝印。</p>
       <div class="metrics">
         <span class="m">44 针误差 0.0 mil</span>
-        <span class="m">4 层重开一致</span>
+        <span class="m">RF 4层全铜挖空</span>
         <span class="m">0 飞线 / 0 DRC</span>
         <span class="m">SilkGuard 0 违规</span>
       </div>

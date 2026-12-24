@@ -4,6 +4,7 @@
   "core_board": "STM32F103C8T6_Core_40P",
   "layers": 2,
   "multi_page": true,
+  "corner_chamfer_mil": 100,
   "mount": "top_plug",
   "core_origin_mil": [1600.0, 1600.0],
   "run_fault_injection_demo": true,

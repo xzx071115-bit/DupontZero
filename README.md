@@ -189,8 +189,8 @@ dupontzero render-evidence work/my_smartcar_carrier/my_smartcar_carrier/my_smart
 | 1 | 嘉立创EDA后台 CLI 与 `.eprj3` 深度接入 | 无头会话私有副本、`invoke` 读写、`format validate --lenient true` 与原生 2D/3D/原理图导图 | **已通过实测** | `dupontzero/eda_cli.py`、`render_evidence.py`（实测 `JLCEDA Pro 4.1.128`） |
 | 2 | 核心板顶/底叠插刚体镜像与 `0.00 mil` 求解 | 顶插与底插 X 轴镜像零误差，导出投影限高、USB 走廊与 RF 天线全层净空区 | **已通过实测** | `dupontzero/mate_solver.py`（Case 01 40针 / Case 03 44针 `max_delta_mil = 0.0`） |
 | 3 | 对插母座几何指纹锁（`LockGuard`） | 母座坐标/旋转/焊盘发生 `> 0.1 mil` 漂移立即阻断并自动回滚 | **已通过实测** | Case 02 实时注入 `+5.0 mil` 漂移拦截并自动回滚恢复 `0.000 mil` |
-| 4 | 去杜邦线无冲突引脚编排与协议防呆 | 拦截 Boot/SWD/Strapping/PSRAM 误占、`TX-TX` 同向、5V 跨域混接，BOM 与实板 C 号 100% 一致 | **已通过实测** | `dupontzero/pin_orchestrator.py` + `true_gate.py`（实测 15/15 颗立创 C 号零差异） |
-| 5 | 重开级真连通网关与 `SilkGuard S1–S6` 门禁 | 分页飞线、`mil/10 mil` 校准、双会话重铺重开验铜、孔距/差分/丝印清零（含 40P/44P 外侧丝印） | **已通过实测** | `dupontzero/true_gate.py`（3 案例全部 `ratline=0 / drc=0 / erc=0 / silk_defects=0`） |
+| 4 | 去杜邦线无冲突引脚编排、协议防呆与 `BOMGuard` 选型门禁 | 拦截 Boot/SWD/Strapping/PSRAM 误占、`TX-TX` 同向、5V 跨域混接；强制 **嘉立创基础库优先 + X7R/C0G + 电容耐压 `≥2×` 降额**，BOM 与实板 C 号 100% 一致 | **已通过实测** | `dupontzero/pin_orchestrator.py` + `true_gate.py`（100% 基础库阻容，15/15 C 号零差异） |
+| 5 | 重开级真连通网关、RF 净空闯入门禁与 `SilkGuard S1–S6` | 分页飞线、`mil/10 mil` 校准、双会话重开验铜、RF 区 `0` 焊盘/过孔/走线、孔距/差分/丝印清零（含 40P/44P 外侧丝印） | **已通过实测** | `dupontzero/true_gate.py`（3 案例全部 `ratline=0 / drc=0 / erc=0 / rf_intrude=0 / silk_defects=0`） |
 | 6 | 3 个真实 `.eprj3` 可运行测试案例 + 交付包 | Case 01 / 02 / 03 一键复现，产出 `.eprj3`、`Pinout.csv`、`BOM.csv`、`DRC.json` 与交互报告 | **已全部跑通** | `cases/case01..03.json`、`dupontzero/carrier_builder.py`、`docs/assets/evidence/` |
 | 7 | 标准化通用 Agent Skill 与防跑偏规范 | 通用 6 步布局流程 + RF/USB-C/DC-DC/ADC 子规范 + 45° 钝角板框 | **已完成** | `skills/dupontzero/SKILL.md`、`AGENTS.md`、`specs/stm32_min_system_spec.md` |
 | 8 | 跨 10 家全球模型厂商统一基准实测 | 同一版本 + 同一组 3 项标准任务输出可复现运行记录与通过矩阵 | **评测台已就绪（实测归档中）** | `dupontzero/vendor_bench.py`、`benchmarks/vendors.example.json` |
