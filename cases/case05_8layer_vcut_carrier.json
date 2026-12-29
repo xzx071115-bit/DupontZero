@@ -1,0 +1,20 @@
+{
+  "case_id": "case05_8layer_vcut_carrier",
+  "title": "STM32F103C8T6 8 层全屏蔽带状线 + 90° V-Cut 拼板直角 + 底插 X 轴镜像实跑基准",
+  "core_board": "STM32F103C8T6_Core_40P",
+  "layers": 8,
+  "multi_page": true,
+  "corner_style": "square",
+  "corner_radius_mil": 0,
+  "pour_policy": "planes_only",
+  "silk_style": "adaptive",
+  "mount": "bottom_plug",
+  "core_origin_mil": [1600.0, 1600.0],
+  "modules": [
+    {"ref": "J_OLED", "name": "OLED_096", "type": "I2C", "domain": "3V3", "current_3v3_ma": 25},
+    {"ref": "J_IMU", "name": "MPU6050", "type": "I2C", "domain": "3V3", "current_3v3_ma": 5},
+    {"ref": "J_UART", "name": "BT_UART", "type": "UART", "domain": "3V3", "current_3v3_ma": 40},
+    {"ref": "J_MOTOR", "name": "TB6612_A", "type": "PWM_MOTOR", "domain": "3V3", "current_3v3_ma": 10},
+    {"ref": "J_ADC", "name": "NTC_ADC", "type": "ADC", "domain": "3V3", "current_3v3_ma": 2}
+  ]
+}

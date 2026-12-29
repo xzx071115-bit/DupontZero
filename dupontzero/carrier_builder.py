@@ -323,10 +323,14 @@ for (const c of pcbComps) {
   compByRef[c.getState_Designator()] = c;
 }
 
-async function placeExactHeader(ref, targetPins) {
+async function placeExactHeader(ref, targetPins, targetLayer) {
   const c = compByRef[ref];
   if (!c) throw Error("PCB component missing after importChanges: " + ref);
   const cid = c.getState_PrimitiveId();
+  if (targetLayer && targetLayer !== c.getState_Layer()) {
+    await eda.pcb_PrimitiveComponent.modify(cid, { layer: targetLayer });
+    await sleep(150);
+  }
   const t1 = targetPins["1"];
   const t2 = targetPins["2"];
   const desiredDx = t2.x_mil - t1.x_mil;
@@ -347,21 +351,26 @@ async function placeExactHeader(ref, targetPins) {
     }
   }
   await eda.pcb_PrimitiveComponent.modify(cid, { rotation: chosenRot });
-  const pinsNow = (await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(cid)) || [];
-  const p1Now = pinsNow.find(p => String(p.getState_PadNumber()) === "1");
-  const curX = c.getState_X();
-  const curY = c.getState_Y();
-  const shiftX = t1.x_mil - p1Now.getState_X();
-  const shiftY = t1.y_mil - p1Now.getState_Y();
-  await eda.pcb_PrimitiveComponent.modify(cid, {
-    x: Number((curX + shiftX).toFixed(3)),
-    y: Number((curY + shiftY).toFixed(3)),
-    rotation: chosenRot,
-  });
+  for (let pass = 0; pass < 2; pass++) {
+    const pinsNow = (await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(cid)) || [];
+    const p1Now = pinsNow.find(p => String(p.getState_PadNumber()) === "1");
+    const cNow = (await eda.pcb_PrimitiveComponent.get(cid)) || c;
+    const curX = cNow.getState_X();
+    const curY = cNow.getState_Y();
+    const shiftX = t1.x_mil - p1Now.getState_X();
+    const shiftY = t1.y_mil - p1Now.getState_Y();
+    if (Math.hypot(shiftX, shiftY) < 0.01) break;
+    await eda.pcb_PrimitiveComponent.modify(cid, {
+      x: Number((curX + shiftX).toFixed(3)),
+      y: Number((curY + shiftY).toFixed(3)),
+      rotation: chosenRot,
+    });
+  }
 }
 
+const socketMountLayer = cfg.mount === "bottom_plug" ? 2 : 1;
 for (const hdrRef of Object.keys(cfg.lockedHeaderTargets)) {
-  await placeExactHeader(hdrRef, cfg.lockedHeaderTargets[hdrRef]);
+  await placeExactHeader(hdrRef, cfg.lockedHeaderTargets[hdrRef], socketMountLayer);
 }
 
 for (const place of cfg.pcbPlacements) {
@@ -764,7 +773,8 @@ for (const net of orderedNets) {
       for (const yCh of candYs) {
         if (yCh < by0 + 45 || yCh > by1 - 45) continue;
         if (!isViaClear(net, trunkX, yCh, minClear)) continue;
-        const routeLayers = pt.layer === 12 ? [1, ...(cfg.copperLayers >= 6 ? [16, 17] : [])] : [1];
+        const innerSigLayers = cfg.copperLayers === 8 ? [16, 19] : (cfg.copperLayers === 6 ? [16, 17] : []);
+        const routeLayers = pt.layer === 12 ? [1, ...innerSigLayers] : [1];
         for (const rLayer of routeLayers) {
           if (rLayer === tLayer && Math.abs(pt.y - yCh) > 1) continue;
           const candidates = [];
@@ -1524,6 +1534,7 @@ def build_and_verify_case(
             JS_BUILD_CARRIER,
             {
                 "caseId": case_id,
+                "mount": mount,
                 "copperLayers": copper_layers,
                 "multiPage": multi_page,
                 "cornerStyle": design_profile["corner_style"],

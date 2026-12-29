@@ -553,12 +553,13 @@ def run_true_gate(
 
     lock_result = None
     if lock_guard_baseline is not None:
+        comp_layer_by_ref = {c["ref"]: c.get("layer", 1) for c in audit_res["components"]}
         mapped_pads = [
             {
                 "header": p["ref"],
                 "pin": str(p["pin"]),
                 "signal": p["net"] or "",
-                "layer": "BottomLayer" if p["layer"] == 2 else "TopLayer",
+                "layer": "BottomLayer" if (p["layer"] == 2 or comp_layer_by_ref.get(p["ref"]) == 2) else "TopLayer",
                 "x_mil": p["x"],
                 "y_mil": p["y"],
             }
