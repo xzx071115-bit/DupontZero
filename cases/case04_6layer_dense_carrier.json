@@ -1,0 +1,20 @@
+{
+  "case_id": "case04_6layer_dense_carrier",
+  "title": "ESP32-S3 高密度 6 层自适应扩展底板（L16/L17 内层分流走线 + planes_only 防表层绿油介质干扰 + 平滑圆角 + RF 全层净空）",
+  "core_board": "ESP32S3_DevKitC1_44P",
+  "layers": 6,
+  "multi_page": true,
+  "corner_style": "round",
+  "corner_radius_mil": 120,
+  "pour_policy": "planes_only",
+  "silk_style": "adaptive",
+  "mount": "top_plug",
+  "core_origin_mil": [1800.0, 1800.0],
+  "modules": [
+    {"ref": "J_OLED", "name": "OLED_096", "type": "I2C", "domain": "3V3", "current_3v3_ma": 25},
+    {"ref": "J_IMU", "name": "MPU6050", "type": "I2C", "domain": "3V3", "current_3v3_ma": 5},
+    {"ref": "J_UART", "name": "GPS_UART", "type": "UART", "domain": "3V3", "current_3v3_ma": 35},
+    {"ref": "J_MOTOR", "name": "TB6612_A", "type": "PWM_MOTOR", "domain": "3V3", "current_3v3_ma": 10},
+    {"ref": "J_ADC", "name": "BAT_DIV", "type": "ADC", "domain": "3V3", "current_3v3_ma": 2}
+  ]
+}
