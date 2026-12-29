@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dupontzero"
-version = "0.1.0"
-description = "Core-board carrier/shield pairing, X-mirror LockGuard, SilkGuard, and two-session TrueGate CLI Agent for JLCEDA Pro (.eprj3)"
+version = "0.2.0"
+description = "Adaptive 2-8L core-board carrier/shield pairing, X-mirror LockGuard, SilkGuard, FabGuard Gerber verifier, and two-session TrueGate CLI Agent for JLCEDA Pro (.eprj3)"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

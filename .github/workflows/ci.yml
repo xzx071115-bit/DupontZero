@@ -56,17 +56,21 @@ jobs:
           from dupontzero.pin_orchestrator import orchestrate_modules
 
           case_files = sorted(pathlib.Path("cases").glob("*.json"))
-          assert len(case_files) >= 3, f"Expected >= 3 cases, found {len(case_files)}"
+          assert len(case_files) >= 4, f"Expected >= 4 cases (2L/4L/6L), found {len(case_files)}"
+          from dupontzero.carrier_builder import resolve_design_profile
           for cf in case_files:
               cfg = json.loads(cf.read_text("utf-8-sig"))
               spec, profile, _ = _load_core_board(cfg["core_board"])
               ox, oy = cfg.get("core_origin_mil", [1600.0, 1600.0])
               mated = solve_mating(spec, ox, oy, 0.0, mount=cfg.get("mount", "top_plug"))
+              dp = resolve_design_profile(cfg, spec, mated)
+              assert dp["copper_layers"] in (2, 4, 6, 8)
               lg = verify_lock_guard(mated["lock_guard"], mated["pins"])
               assert lg["passed"] and lg["max_delta_mil"] == 0.0, f"{cf.name} LockGuard failed"
               orch = orchestrate_modules(profile, cfg["modules"])
               assert orch["audit"]["passed"], f"{cf.name} wiring audit failed: {orch['audit']}"
-              print(f"OK {cf.name}: {spec.name}, {mated['lock_guard']['locked_pin_count']} pins locked, 0 wiring errors")
+              assert orch["bom_guard"]["passed"], f"{cf.name} BOMGuard failed: {orch['bom_guard']}"
+              print(f"OK {cf.name}: {spec.name} ({dp['copper_layers']}L/{dp['pour_policy']}/{dp['corner_style']}/{dp['silk_style']}), {mated['lock_guard']['locked_pin_count']} pins locked")
 
           vendors = json.loads(pathlib.Path("benchmarks/vendors.example.json").read_text("utf-8-sig"))
           assert len(vendors.get("vendors", [])) == 10, "Expected 10 vendor templates"
@@ -84,6 +88,7 @@ jobs:
           dupontzero bench --help
           dupontzero extract-core --help
           dupontzero render-evidence --help
+          dupontzero export-fab --help
           python - <<'PY'
           import pathlib, re
 
@@ -97,7 +102,10 @@ jobs:
               "docs/case01_report.html",
               "docs/case02_report.html",
               "docs/case03_report.html",
+              "docs/case04_report.html",
               "docs/assets/real_board_v1_audit.jpg",
+              "docs/assets/evidence/case04_pcb_2d.png",
+              "docs/assets/evidence/case04_pcb_3d.png",
               "skills/dupontzero/SKILL.md",
               "AGENTS.md",
               "README.md",

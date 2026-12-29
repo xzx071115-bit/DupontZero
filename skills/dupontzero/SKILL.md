@@ -3,21 +3,21 @@ name: dupontzero
 description: >
   零杜邦 DupontZero：面向嘉立创EDA专业版（.eprj3 + 后台无头 CLI）的通用 PCB 规范布局与核心板扩展底板（Carrier/Shield）
   空间对插生成、母座几何指纹锁防漂移、实板丝印治理与重开级真连通签核 Agent Skill。
-  当用户需要画任意 2/4 层通用电路板或将 STM32、ESP32-S3/C3 等核心板与外设模块/杜邦线原型转成可打样扩展底板，
-  或需要拦截镜像反插、检查天线净空、核查真飞线与重开实铜时使用。
+  当用户需要画任意 2/4/6/8 层通用电路板或将 STM32、ESP32-S3/C3 等核心板与外设模块/杜邦线原型转成可打样扩展底板，
+  或需要拦截镜像反插、检查天线净空、核查真飞线与重开实铜、或导出并核验 Gerber/CPL 制造包时使用。
 ---
 
 # DupontZero 通用 PCB 布局与扩展底板 Agent Skill
 
-> **核心理念**：先结构、再分区、锁核心、紧环路、保地完整、全丝印、最后布线与重开签核。  
-> **通用原则**：不针对单一芯片或单块板子写死坐标，按「第一层通用 6 步流程 + 第二层按需功能块子规则」适配任意 2/4 层硬件工程。
+> **核心理念**：先结构、再分区、锁核心、紧环路、保地完整、物理优先自适应（不盲套固定模板）、全丝印、双锁真 DRC 与 Gerber 制造包实测签核。  
+> **通用原则**：不针对单一芯片或单块板子写死坐标或装饰风格，按「第一层通用 6 步流程 + 第二层自适应物理策略 + 第三层功能块子规则」适配任意 **2 / 4 / 6 / 8 层** 硬件工程。
 
 ---
 
 ## 第一层：通用 6 步 PCB 布局与布线硬流程（适用于任意板型，严禁跳步）
 
-1. **步骤 1 · 先锁“不可动”与结构边界**
-   - 先确定板框、**默认板角倒圆角或 45° 钝角（建议 `R = 2.0–3.0 mm` / `80–120 mil` 倒钝角，避免 90° 尖角割手与崩边）**、安装孔（M3 推荐 `3.2 mm / 126 mil` NPTH + 禁布圈）。
+1. **步骤 1 · 先锁“不可动”与自适应结构边界**
+   - 先确定板框、**自适应板角策略（不盲套统一倒角）**：独立手持/桌面底板默认平滑多段圆弧倒角（`corner_style: "round", R = 120 mil`），工业治具可用 45° 倒角（`"chamfer"`），V-Cut 拼板或直插卡槽导轨必须允许切回 90° 直角（`"square"`）；同步放置安装孔（M3 推荐 `3.2 mm / 126 mil` NPTH + 禁布圈）。
    - 先锁定所有不可移动结构件：核心板对插排母（调用 `mate_solver.solve_mating()`，底插强制 X 轴镜像，保存 `LockGuard` SHA-256 指纹）、USB/电池/按键等对外接口、插拔走廊禁布区及 **RF/Wi-Fi 天线净空区（全铜层禁铺铜+禁走线）**。
 2. **步骤 2 · 功能分区 + 顺向信号流**
    - 按 **输入 → 滤波 → 电源 → 主控/处理 → 输出** 顺向排布，避免大跨度交叉绕线。
@@ -25,22 +25,19 @@ description: >
 3. **步骤 3 · 核心器件先占位 + 去耦就近**
    - 先放主控/核心排母、电源芯片、晶振/高频件；大/重器件远离板边与应力点。
    - **去耦就近**：`0.1 μF (100 nF)` 去耦电容紧贴目标 IC 或外设接口的 `VCC/3V3-GND` 引脚，bulk 滤波电容靠近电源入口，缩短供电回流环路。
-4. **步骤 4 · 叠层与完整地平面前置**
-   - 4 层板优先采用完整参考平面（如 `Top / GND(L15) / 3V3(L16) / Bottom`），高速/差分线紧贴完整地参考面，禁止在关键信号线下开槽分割。
-   - 信号换层时就近补 **GND 回流过孔**，沿板框周边（避开天线净空区）均匀打 **GND 缝合过孔**；数模混合时区分回流路径并单点共地。
-5. **步骤 5 · 先紧环路再布普通信号**
-   - 功率环路、晶振/时钟线、差分对（等宽同层对称，绝不为消报错单独改细一根）优先直连；再布普通信号，采用 45° 倒角走线，禁止 90°/锐角走线。
-6. **步骤 6 · 丝印治理 + 双会话重开签核 + 标准化交付物**
-   - 先环境预检（`python -m dupontzero doctor`），禁止盲猜立创 C 号与封装（必须经 `lib_Device.search` / `getByLcscIds` 或已验证清单 [stm32_min_system_spec.md](../../specs/stm32_min_system_spec.md) 核验）。
+4. **步骤 4 · 自适应 2/4/6/8 层叠层与物理优先铺铜策略（防表层死铜与绿油介质退化）**
+   - 通用支持 **2 / 4 / 6 / 8 层**：
+     - `2L`：表底层保留 `solid` GND 铺铜，保证无独立内电层时的低阻抗回流；
+     - `4L`（`L1 / L15(GND) / L16(3V3) / L2`）、`6L`（`L1 / L15(GND) / L16(InSig1) / L17(InSig2) / L18(3V3) / L2`）、`8L`（`L1 / L15(GND) / L16(InSig1) / L17(GND) / L18(3V3) / L19(InSig2) / L20(GND) / L2`）：**默认采用 `pour_policy: "planes_only"`**（独立完整内参考面，外层不盲目满灌碎铜），从物理上避免外层死铜孤岛天线效应、阻焊绿油（εr≈3.3–3.8）共面电容加载及 0603 焊盘散热不均立碑；仅在明确需要外层屏蔽时显式切换 `"solid"`。
+   - 信号换层时就近补 **GND 回流过孔**，沿板框周边（避开天线净空区）均匀打 **GND 缝合过孔**；同层相邻信号走线保持 `≥ 3W` 净距，力争近距平行串扰为 `0 mm`。
+5. **步骤 5 · 先电源地再紧环路、竖排/中缝避碰布线**
+   - 遵循 **电源/地优先 → 功率与时钟/差分环路 → 普通信号** 顺序；双排母跨板信号优先从排针精确中缝（`mid-pin gap`）直线穿越，采用 45° 倒角走线，禁止 90°/锐角与共线短接。
+6. **步骤 6 · 自适应丝印治理 + 双锁重开签核 + FabGuard 制造包核验**
+   - 先环境预检（`dupontzero doctor`），禁止盲猜立创 C 号与封装（必须经 `lib_Device.search` / `getByLcscIds` 或已验证清单 [stm32_min_system_spec.md](../../specs/stm32_min_system_spec.md) 核验）。
    - 执行 [pin_orchestrator.py](../../dupontzero/pin_orchestrator.py) 电气防呆：无 Boot/SWD/Strapping/PSRAM 冲突、UART `TX↔RX` 自动交叉、无 5V 直灌 3.3V 引脚、I2C 自动补上拉、供电电流在预算内。
-   - 必须通过 `python -m dupontzero true-gate <eprj3> --lock <lock.json>` 双会话重开签核：
-     - `format validate --lenient true` 0 错误；
-     - 原理图逐页严格 ERC 0 错误 0 警告（闲置脚用 `sch_SourcePin.setNoConnect` 显式标 `NC`）；
-     - 私有副本重铺保存 → 独立新会话重开验证实铜一致；
-     - 飞线引擎走 `startCalculatingRatline()` → 轮询 `active` → `cursor` 分页拉全；
-     - `pcb_Drc.checkDetailed()` 距离单位显式按 `×10` 换算为 `mil`；
-     - 孔到孔间距 `≥ 11.8 mil`、差分对称、BOM 与实板 C 号 100% 一致、锁定母座漂移 `≤ 0.1 mil`。
-   - 同步输出标准交付包：`.eprj3` 工程、`Pinout.csv`、`BOM.csv`、`DRC.json` 及离线交互报告 `.html`。
+   - **双锁原生 DRC（根治字段漂移假通过）**：`TrueGate` 必须**同时**解析 `eda.pcb_Drc.checkDetailed({includeGroups:true}).violations`（及 `state / totalCount` 失败闭锁）**并**核验布尔严格检查 `eda.pcb_Drc.check(true, false, false) === true`；同步核验 `format validate --lenient true`、逐页严格 ERC、双会话重开验铜、分页飞线、`10 mil→mil` 单位校准、孔距/差分/BOM 100% 对账与 `LockGuard ≤ 0.1 mil`。
+   - **FabGuard 穿透原生 DRC 的实产 Gerber/CPL 核验**：调用 `dupontzero export-fab` 导出真实 `Gerber.zip`、`PickAndPlace.csv`、`BOM_JLC.csv`，解析 RS-274X 与 Excellon 逐项核验：2/4/6/8 层文件齐全（`.GTL/.GBL/.G1..G(N-2)`）、**`GTS/GBS` 阻焊开窗率 100%（0 焊盘被绿油盖死 `PAD_TENTED_NO_MASK_OPENING`）**、`GTP` SMD 钢网开窗 100%、`DRL (PTH+NPTH)` 钻孔数与 `.epcb2` 100% 一致、`GKO` 外形尺寸确认是否落入 `≤ 100×100 mm`。
+   - 同步输出标准交付包：`.eprj3`、`Gerber.zip`、`PickAndPlace.csv`、`BOM_JLC.csv`、`Pinout.csv`、`BOM.csv`、`DRC.json` 及离线同尺对比 HTML 工作台。
 
 ---
 

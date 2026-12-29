@@ -12,9 +12,12 @@
 {
   "case_id": "my_smartcar_carrier",
   "core_board": "STM32F103C8T6_Core_40P",
-  "layers": 4,
+  "layers": 6,
   "multi_page": true,
-  "corner_chamfer_mil": 100,
+  "corner_style": "round",
+  "corner_radius_mil": 120,
+  "pour_policy": "auto",
+  "silk_style": "adaptive",
   "mount": "top_plug",
   "core_origin_mil": [1600.0, 1600.0],
   "modules": [
@@ -32,8 +35,10 @@
 |---|---|
 | `core_board` | 内置支持 `"STM32F103C8T6_Core_40P"`（40P）或 `"ESP32S3_DevKitC1_44P"`（44P，自动开启北侧 RF 4层净空挖空）；也可通过 `--core-eprj3` 直接读取任意外部核心板工程 |
 | `mount` | `"top_plug"`（核心板正面顶插）或 `"bottom_plug"`（底面反插，自动执行刚体 X 轴镜像防止烧板） |
-| `layers` | `4`（推荐，嘉立创免费 4 层券，完整 `L15=GND` + `L16=3V3` 平面）或 `2`（双层铺地） |
-| `corner_chamfer_mil` | 板框四角 45° 钝角倒角尺寸（默认 `100` mil = 2.54 mm；设为 `0` 则为直角） |
+| `layers` | 支持 **`2 / 4 / 6 / 8`** 层（`4L` 适配嘉立创免费 4 层券；`6L` 自动在 `L16/L17` 内信号层分流走线；`8L` 自动构建 4 层完整参考面屏蔽带状线） |
+| `pour_policy` | `"auto"`（默认：2 层板 `solid` 表底铺地保回流，4/6/8 层板 `planes_only` 仅铺独立内电层、避免外层碎铜与绿油介质加载）、`"planes_only"` 或 `"solid"` |
+| `corner_style` / `corner_radius_mil` | `"round"`（平滑多段圆弧，默认 `120 mil`）、`"chamfer"`（45° 工业倒角）或 `"square"`（90° 直角，适配 V-Cut 拼板/滑轨外壳） |
+| `silk_style` | `"adaptive"`（默认：宽净空 2.54mm 板自动启用 `38mil/7mil` 加粗网格框逐针标；细间距板自动降级）、`"grid"` 或 `"minimal"`（极简无框） |
 | `modules[].type` | 支持 `"I2C"`（4P，自动共享总线并补齐 10kΩ 上拉）、`"UART"`（4P，自动 `TX↔RX` 交叉）、`"PWM_MOTOR"`（5P，自动隔离在左翼功率区）、`"ADC"`（3P，自动隔离在右翼模拟敏感区）、`"GPIO"`（3P） |
 
 ---
@@ -51,6 +56,9 @@ dupontzero run-case my_board.json --core-eprj3 path/to/your_coreboard.eprj3 --ht
 
 # 3. 一键导出本机嘉立创EDA原生 2D / 3D / 双页原理图高清 PNG 证据图
 dupontzero render-evidence work/my_smartcar_carrier/my_smartcar_carrier/my_smartcar_carrier.eprj3 --out work/renders
+
+# 4. 单独导出 JLCPCB 生产包（Gerber.zip + PickAndPlace.csv + 官方 BOM）并交叉核验阻焊开窗与钻孔
+dupontzero export-fab work/my_smartcar_carrier/my_smartcar_carrier/my_smartcar_carrier.eprj3 --out work/fab --layers 6
 ```
 
 ---
