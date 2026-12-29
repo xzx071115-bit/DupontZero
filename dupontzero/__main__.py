@@ -43,9 +43,11 @@ def main(argv: list[str] | None = None) -> int:
     p_case.add_argument("--out", type=Path, default=None, help="Output work directory")
     p_case.add_argument("--html", type=Path, default=None, help="Optional path to write offline HTML/SVG interactive report")
 
-    p_bench = sub.add_parser("bench", help="Run standardized 3-task benchmark across configured LLM vendors")
+    p_bench = sub.add_parser("bench", help="Run standardized 4-task benchmark (T1-T4 + self-heal) across LLM vendors")
     p_bench.add_argument("--config", type=Path, default=Path("benchmarks/vendors.local.json"), help="Vendor config JSON")
     p_bench.add_argument("--out", type=Path, default=Path("benchmarks/latest_results.json"), help="Output report JSON")
+    p_bench.add_argument("--md-out", type=Path, default=None, help="Optional Markdown leaderboard output path")
+    p_bench.add_argument("--dry-run", action="store_true", help="Zero-cost offline mock run exercising all 4 protocols, parsers & self-heal loop")
 
     p_ext = sub.add_parser("extract-core", help="Extract CoreBoardSpec & LockGuard directly from any external .eprj3/.epcb2")
     p_ext.add_argument("source", type=Path, help="Path to external core-board .eprj3 or .epcb2")
@@ -106,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
             ok = ok and fd["fault_A_mirror_swap_blocked"] and fd["fault_D_live_drift_blocked"] and fd["fault_D_rollback_recovered_pass"]
         return 0 if ok else 2
     if args.cmd == "bench":
-        summary = run_vendor_benchmark(args.config, out_path=args.out)
+        summary = run_vendor_benchmark(args.config, out_path=args.out, md_out_path=args.md_out, dry_run=args.dry_run)
         print(json.dumps(summary, ensure_ascii=False, indent=2))
         return 0 if summary["passed_vendor_count"] > 0 else 2
     if args.cmd == "extract-core":
