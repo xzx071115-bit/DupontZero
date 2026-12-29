@@ -3,34 +3,35 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>零杜邦 DupontZero · 嘉立创EDA 核心板扩展底板 Agent 交互展台</title>
+<title>零杜邦 DupontZero v0.2 · 嘉立创EDA 自适应 2–8 层核心板扩展底板与制造签核 Agent 展台</title>
 <style>
-  :root { --bg:#080d1a; --card:#111a30; --panel:#0b1224; --border:#243359; --text:#eef2ff; --muted:#97a8cf; --ok:#22c55e; --fail:#ef4444; --warn:#f59e0b; --accent:#38bdf8; }
+  :root { --bg:#080d1a; --card:#10182b; --panel:#0b1224; --border:#243359; --text:#eef2ff; --muted:#97a8cf; --ok:#22c55e; --fail:#ef4444; --warn:#f59e0b; --accent:#38bdf8; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:radial-gradient(circle at top,#142347 0%,#080d1a 52%); color:var(--text); line-height:1.6; }
-  .wrap { max-width:1200px; margin:0 auto; padding:32px 20px 64px; }
-  .hero { text-align:center; padding:18px 0 30px; }
-  .tag { display:inline-block; background:rgba(56,189,248,.14); color:var(--accent); border:1px solid rgba(56,189,248,.35); border-radius:999px; padding:4px 14px; font-size:13px; margin-bottom:14px; }
+  .wrap { max-width:1240px; margin:0 auto; padding:30px 20px 60px; }
+  .hero { text-align:center; padding:14px 0 26px; }
+  .tag { display:inline-block; background:rgba(56,189,248,.14); color:var(--accent); border:1px solid rgba(56,189,248,.35); border-radius:999px; padding:4px 14px; font-size:13px; margin-bottom:12px; }
   h1 { margin:0 0 10px; font-size:38px; letter-spacing:-0.5px; }
-  h2 { margin:0 0 14px; font-size:20px; color:var(--accent); display:flex; align-items:center; gap:8px; }
-  h3 { margin:0 0 8px; font-size:16px; }
-  .lead { color:var(--muted); max-width:820px; margin:0 auto 22px; font-size:15px; }
-  .btns { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; }
-  a.btn, button.btn { text-decoration:none; padding:9px 18px; border-radius:10px; font-weight:600; font-size:13px; cursor:pointer; border:none; transition:.15s; }
+  h2 { margin:0 0 14px; font-size:19px; color:var(--accent); display:flex; align-items:center; gap:8px; }
+  h3 { margin:0 0 8px; font-size:15.5px; }
+  .lead { color:var(--muted); max-width:860px; margin:0 auto 20px; font-size:14.5px; }
+  .btns { display:flex; flex-wrap:wrap; justify-content:center; gap:9px; }
+  a.btn, button.btn { text-decoration:none; padding:8px 16px; border-radius:10px; font-weight:600; font-size:13px; cursor:pointer; border:none; transition:.15s; }
   .btn.primary { background:#2563eb; color:#fff; }
   .btn.primary:hover { background:#1d4ed8; }
   .btn.ghost { background:#131d36; color:var(--text); border:1px solid var(--border); }
   .btn.ghost:hover { border-color:var(--accent); }
-  .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:22px; }
-  .grid3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:16px; margin-bottom:22px; }
-  .grid3 .card { display:flex; flex-direction:column; }
-  .grid3 .card .btn { margin-top:auto; align-self:flex-start; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:20px; }
+  .grid4 { display:grid; grid-template-columns:repeat(auto-fit,minmax(265px,1fr)); gap:14px; margin-bottom:20px; }
+  .grid4 .card { display:flex; flex-direction:column; margin-bottom:0; }
+  .grid4 .card .btn { margin-top:auto; align-self:flex-start; }
+  .grid3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:14px; }
   .cols2 { display:grid; grid-template-columns:1.05fr 1fr; gap:18px; align-items:start; }
   @media (max-width:920px) { .cols2 { grid-template-columns:1fr; } }
-  .metrics { display:flex; flex-wrap:wrap; gap:7px; margin:10px 0 14px; }
-  .m { background:#0a1122; border:1px solid var(--border); border-radius:8px; padding:3px 9px; font-size:12px; color:#a7f3d0; }
-  .ctrl-row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
-  .chip { background:#162241; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:6px 12px; font-size:12px; cursor:pointer; user-select:none; }
+  .metrics { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 14px; }
+  .m { background:#0a1122; border:1px solid var(--border); border-radius:8px; padding:3px 8px; font-size:11.5px; color:#a7f3d0; }
+  .ctrl-row { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:10px; align-items:center; }
+  .chip { background:#162241; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:5px 11px; font-size:12px; cursor:pointer; user-select:none; }
   .chip.on { background:#1d4ed8; border-color:#60a5fa; }
   .chip.danger { background:#7f1d1d; border-color:#f87171; }
   .sandbox-svg { background:#070b15; border:1px solid var(--border); border-radius:12px; padding:8px; }
@@ -42,52 +43,67 @@
   th,td { border-bottom:1px solid var(--border); padding:7px 6px; text-align:left; }
   th { color:var(--muted); font-weight:600; }
   code { background:#0a1122; padding:2px 6px; border-radius:5px; font-size:12px; color:#7dd3fc; }
-  pre { background:#070b15; border:1px solid var(--border); border-radius:10px; padding:12px; overflow:auto; max-height:170px; font-size:11.5px; color:#cbd5e1; margin:10px 0 0; }
+  pre { background:#070b15; border:1px solid var(--border); border-radius:10px; padding:12px; overflow:auto; max-height:175px; font-size:11.5px; color:#cbd5e1; margin:10px 0 0; }
   .audit-img { width:100%; height:auto; border-radius:12px; border:1px solid var(--border); display:block; }
   .rule-item { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-bottom:8px; font-size:13px; }
   .rule-item strong { color:#fde68a; }
   .bar-bg { background:#0a1122; border-radius:999px; height:10px; overflow:hidden; border:1px solid var(--border); margin:6px 0 12px; }
   .bar-fill { height:100%; background:linear-gradient(90deg,#22c55e,#38bdf8); transition:.2s; }
-  footer { text-align:center; color:var(--muted); font-size:13px; margin-top:36px; border-top:1px solid var(--border); padding-top:18px; }
+  footer { text-align:center; color:var(--muted); font-size:13px; margin-top:34px; border-top:1px solid var(--border); padding-top:16px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="hero">
-    <div class="tag">#嘉立创EDA AI生态热身赛 · AI Agent 赛道 · 零第三方依赖 · 实物打样反哺规则</div>
-    <h1>零杜邦 DupontZero</h1>
-    <p class="lead">告别杜邦线掉线、顶底镜像插反烧板与“0 DRC 却糊成白点”的丝印惨案。基于嘉立创EDA专业版（<code>.eprj3</code> + 后台无头 CLI）的核心板扩展底板生成、排母 <code>0.0 mil</code> 几何指纹锁、<code>SilkGuard</code> 实板丝印治理与双会话重开真连通签核 Agent。</p>
+    <div class="tag">#嘉立创EDA AI生态热身赛 · AI Agent 赛道 · v0.2.0 · 2/4/6/8层物理优先自适应 · Gerber/CPL 实测签核</div>
+    <h1>零杜邦 DupontZero v0.2</h1>
+    <p class="lead">不止解决“杜邦线掉线与插反烧板”，更拒绝一刀切模板化画板：按板型与射频/叠层物理特性自适应选择 <strong>2/4/6/8 层叠层</strong>、<strong>表层免盲灌铜（<code>planes_only</code> 防死铜与绿油介质耦合）</strong>、<strong>圆角/倒角/拼板直角</strong> 与 <strong>高清晰网格丝印</strong>，并穿透原生 DRC 盲区直验 <strong>Gerber <code>GTS/GBS</code> 阻焊开窗与 <code>DRL</code> 钻孔</strong>。</p>
     <div class="btns">
-      <a class="btn primary" href="#sandbox">▶ 零安装在线体验配对模拟器</a>
-      <a class="btn ghost" href="#gallery">🏛️ 原生 2D/3D 证据图集</a>
+      <a class="btn primary" href="#sandbox">▶ 零安装物理自适应沙盒</a>
+      <a class="btn ghost" href="#gallery">🏛️ 4层 / 6层 原生 2D/3D 图集</a>
       <a class="btn ghost" href="#real-audit">📸 真实紫板丝印复盘</a>
-      <a class="btn ghost" href="case01_report.html">Case 01 · STM32 4层报告</a>
-      <a class="btn ghost" href="case02_report.html">Case 02 · 异常拦截回滚</a>
-      <a class="btn ghost" href="case03_report.html">Case 03 · ESP32-S3 4层报告</a>
+      <a class="btn ghost" href="case01_report.html">Case 01 · STM32 4层</a>
+      <a class="btn ghost" href="case02_report.html">Case 02 · 2层拦截回滚</a>
+      <a class="btn ghost" href="case03_report.html">Case 03 · ESP32-S3 4层</a>
+      <a class="btn ghost" href="case04_report.html">Case 04 · ESP32-S3 6层</a>
       <a class="btn ghost" href="https://github.com/xzx071115-bit/DupontZero">GitHub 源码仓</a>
     </div>
   </div>
 
-  <!-- 1. Interactive Zero-Install Sandbox -->
+  <!-- 1. Interactive Adaptive Physics-First Sandbox -->
   <section class="card" id="sandbox">
-    <h2>⚡ 零安装交互沙盒：核心板去杜邦线配对 &amp; 防插反模拟器（纯本地实时演算）</h2>
+    <h2>⚡ 零安装交互沙盒：2–8 层自适应物理策略 &amp; 防插反模拟器（纯本地实时演算）</h2>
     <div class="ctrl-row">
-      <span style="color:var(--muted);font-size:12px;align-self:center;">① 核心板：</span>
-      <button class="chip on" data-board="stm32">STM32F103C8T6 (40P · 600mil)</button>
-      <button class="chip" data-board="esp32s3">ESP32-S3-DevKitC-1 (44P · 1000mil)</button>
-      <span style="color:var(--muted);font-size:12px;align-self:center;margin-left:8px;">② 插接姿态：</span>
-      <button class="chip on" data-mount="top_plug">✅ 顶插 (Top Plug)</button>
-      <button class="chip" data-mount="bottom_plug">✅ 底插 · 已镜像 (X-Mirror)</button>
-      <button class="chip" data-mount="bad_mirror">❌ 模拟：底插忘镜像（烧板！）</button>
+      <span style="color:var(--muted);font-size:12px;">① 核心板：</span>
+      <button class="chip on" data-board="stm32">STM32F103C8T6 (40P)</button>
+      <button class="chip" data-board="esp32s3">ESP32-S3-DevKitC-1 (44P · RF)</button>
+      <span style="color:var(--muted);font-size:12px;margin-left:6px;">② 叠层：</span>
+      <button class="chip" data-layers="2">2L</button>
+      <button class="chip on" data-layers="4">4L</button>
+      <button class="chip" data-layers="6">6L (L16/L17内信号)</button>
+      <button class="chip" data-layers="8">8L (全屏蔽带状线)</button>
     </div>
     <div class="ctrl-row">
-      <span style="color:var(--muted);font-size:12px;align-self:center;">③ 勾选要整合的外设模块：</span>
-      <button class="chip on" data-mod="OLED_096">OLED 0.96" (I2C · 25mA)</button>
-      <button class="chip on" data-mod="MPU6050">MPU6050 陀螺仪 (I2C · 5mA)</button>
-      <button class="chip on" data-mod="BT_UART">蓝牙/GPS 串口 (UART 自动交叉 · 40mA)</button>
-      <button class="chip on" data-mod="NTC_ADC">NTC 温度传感 (3.3V ADC · 2mA)</button>
-      <button class="chip" data-mod="TB6612_A">TB6612 电机驱动 (PWM · 10mA)</button>
-      <button class="chip" id="btnInjectBug">⚠️ 模拟杜邦线接错 (TX-TX + 5V灌3.3V)</button>
+      <span style="color:var(--muted);font-size:12px;">③ 物理策略（不盲套统一模板）：</span>
+      <button class="chip on" data-pour="auto">铺铜: auto (多层免表层碎铜)</button>
+      <button class="chip" data-pour="solid">铺铜: solid (表底全灌铜)</button>
+      <button class="chip on" data-corner="round">板角: 平滑圆角</button>
+      <button class="chip" data-corner="chamfer">板角: 45°倒角</button>
+      <button class="chip" data-corner="square">板角: 90°拼板直角</button>
+      <button class="chip on" data-silk="adaptive">丝印: 自适应网格</button>
+      <button class="chip" data-silk="minimal">丝印: 极简无框</button>
+    </div>
+    <div class="ctrl-row">
+      <span style="color:var(--muted);font-size:12px;">④ 插接姿态与外设：</span>
+      <button class="chip on" data-mount="top_plug">✅ 顶插</button>
+      <button class="chip" data-mount="bottom_plug">✅ 底插 (X镜像)</button>
+      <button class="chip" data-mount="bad_mirror">❌ 模拟忘镜像反插</button>
+      <button class="chip on" data-mod="OLED_096">OLED (I2C)</button>
+      <button class="chip on" data-mod="MPU6050">MPU6050 (I2C)</button>
+      <button class="chip on" data-mod="BT_UART">UART (自动交叉)</button>
+      <button class="chip on" data-mod="NTC_ADC">ADC (3.3V)</button>
+      <button class="chip" data-mod="TB6612_A">TB6612 (PWM)</button>
+      <button class="chip" id="btnInjectBug">⚠️ 模拟电气接错</button>
     </div>
 
     <div id="simAlert" class="alert ok"></div>
@@ -109,7 +125,7 @@
           <tbody id="pinTable"></tbody>
         </table>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
-          <span style="font-size:12px;color:var(--muted);">一键导出可直接喂给 <code>python -m dupontzero run-case</code> 的配置：</span>
+          <span style="font-size:12px;color:var(--muted);">一键导出可直接跑 <code>dupontzero run-case</code> 的配置：</span>
           <button class="btn ghost" id="btnCopyJson" style="padding:4px 10px;font-size:12px;">复制 case.json</button>
         </div>
         <pre id="jsonOut"></pre>
@@ -117,108 +133,115 @@
     </div>
   </section>
 
-  <!-- 2. Real Fabricated Purple Board SilkGuard Audit -->
+  <!-- 2. Native JLCEDA Pro v0.2 Evidence Gallery (4L STM32 + 4L ESP32-S3 + 6L Dense Carrier) -->
+  <section class="card" id="gallery">
+    <h2>🏛️ 嘉立创EDA专业版 4.1.128 原生实拍渲染图集（v0.2 自适应圆角 + 加粗网格丝印 + 6层内走线）</h2>
+    <p style="font-size:13px;color:var(--muted);margin-top:-6px;margin-bottom:14px;">
+      由 <code>dupontzero render-evidence</code> 驱动本机无头引擎真实导出。相比 v0.1：板面积缩小 <strong>-25%~-28%</strong>、近距平行串扰 <code>&lt;3W</code> 降至 <strong>0.0 mm</strong>、双锁严格 DRC <strong>0 错</strong>、Gerber <code>GTS/GBS</code> 阻焊开窗 <strong>100.0%</strong>。
+    </p>
+    <div class="grid3" style="margin-bottom:14px;">
+      <div>
+        <img class="audit-img" src="assets/evidence/case01_pcb_2d.png" alt="Case 01 STM32 4层底板 2D 预览" />
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;"><strong>Case 01 · STM32 4L</strong> (65.4×75.7 mm)：平滑圆角、40P 外侧网格丝印、竖排外设、<code>planes_only</code></div>
+      </div>
+      <div>
+        <img class="audit-img" src="assets/evidence/case03_pcb_2d.png" alt="Case 03 ESP32-S3 4层底板 2D 预览" />
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;"><strong>Case 03 · ESP32-S3 4L</strong> (71.3×91.4 mm)：44P 网格丝印、北侧 4 层 RF 全净空、精确排针中缝直穿</div>
+      </div>
+      <div>
+        <img class="audit-img" src="assets/evidence/case04_pcb_2d.png" alt="Case 04 ESP32-S3 6层高密度底板 2D 预览" />
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;"><strong>Case 04 · ESP32-S3 6L 5模块</strong> (70.8×91.4 mm)：<code>L16/L17</code> 内层信号分流、19 份 Gerber 全过</div>
+      </div>
+    </div>
+    <div class="grid3">
+      <div>
+        <img class="audit-img" src="assets/evidence/case01_pcb_3d.png" alt="Case 01 3D 预览" />
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Case 01 · 3D 实体渲染（双排母 + 外设排针 + 4×M3 孔）</div>
+      </div>
+      <div>
+        <img class="audit-img" src="assets/evidence/case04_pcb_3d.png" alt="Case 04 6层 3D 预览" />
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Case 04 · 6 层 5 模块 3D 渲染（强弱电异侧物理隔离）</div>
+      </div>
+      <div>
+        <img class="audit-img" src="assets/evidence/case04_pcb_editor.png" alt="Case 04 6层 PCB 编辑器视图" />
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Case 04 · 嘉立创EDA 6 层编辑器视图（北侧黑色 RF 全层挖空）</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Four Verified Real .eprj3 Case Reports -->
+  <h2 style="margin-bottom:12px;">🔬 4 个本机 JLCEDA Pro 4.1.128 实跑 .eprj3 同尺对比与多层交互工作台</h2>
+  <div class="grid4">
+    <div class="card">
+      <h3>Case 01 · STM32 4层自适应底板</h3>
+      <p style="font-size:12.5px;color:var(--muted);"><code>4L / planes_only / round / grid</code>。面积从 6880 缩至 4952 mm²（-28.0%），走线 377 mm，近距串扰 0.0 mm。</p>
+      <div class="metrics">
+        <span class="m">strict DRC 0</span>
+        <span class="m">阻焊开窗 100%</span>
+        <span class="m">串扰 0.0 mm</span>
+        <span class="m">65.4×75.7 mm</span>
+      </div>
+      <a class="btn primary" href="case01_report.html">打开 Case 01 对比工作台 →</a>
+    </div>
+
+    <div class="card">
+      <h3>Case 02 · 2层拦截与自动回滚</h3>
+      <p style="font-size:12.5px;color:var(--muted);"><code>2L / solid / chamfer / minimal</code>。验证 2L 表底铺铜、极简丝印、80 条反插阻断与实板 +5 mil 漂移自动回滚。</p>
+      <div class="metrics">
+        <span class="m">strict DRC 0</span>
+        <span class="m">+5mil 自动回滚</span>
+        <span class="m">阻焊开窗 100%</span>
+        <span class="m">63.5×75.7 mm</span>
+      </div>
+      <a class="btn primary" href="case02_report.html">打开 Case 02 回滚工作台 →</a>
+    </div>
+
+    <div class="card">
+      <h3>Case 03 · ESP32-S3 4层 RF 底板</h3>
+      <p style="font-size:12.5px;color:var(--muted);"><code>4L / planes_only / round / grid</code>。避开 Strapping/PSRAM，北侧 RF 4 层全净空 0 闯入，44P 网格丝印。</p>
+      <div class="metrics">
+        <span class="m">strict DRC 0</span>
+        <span class="m">RF 4层全净空</span>
+        <span class="m">阻焊开窗 100%</span>
+        <span class="m">71.3×91.4 mm</span>
+      </div>
+      <a class="btn primary" href="case03_report.html">打开 Case 03 对比工作台 →</a>
+    </div>
+
+    <div class="card">
+      <h3>Case 04 · ESP32-S3 6层高密度板</h3>
+      <p style="font-size:12.5px;color:var(--muted);"><code>6L / planes_only / round / grid</code>。5 大外设模块，真实 <code>L16/L17</code> 内信号分流，19 份 Gerber（G1..G4）全通过！</p>
+      <div class="metrics">
+        <span class="m">6L 内层走线</span>
+        <span class="m">strict DRC 0</span>
+        <span class="m">19 Gerber 100%</span>
+        <span class="m">70.8×91.4 mm</span>
+      </div>
+      <a class="btn primary" href="case04_report.html">打开 Case 04 6层工作台 →</a>
+    </div>
+  </div>
+
+  <!-- 4. Real Fabricated Purple Board SilkGuard Audit -->
   <section class="card" id="real-audit">
-    <h2>📸 真实打样紫板复盘 → 编译为 SilkGuard 6 条丝印硬约束</h2>
+    <h2>📸 真实打样紫板复盘 → 编译为 SilkGuard S1–S6 + FabGuard 阻焊核验</h2>
     <div class="cols2">
       <div>
         <img class="audit-img" src="assets/real_board_v1_audit.jpg" alt="嘉立创实打紫色双层 STM32 扩展板丝印取证" />
         <p style="font-size:12.5px;color:var(--muted);margin-top:8px;">
-          图为前期使用 AI 设计并在嘉立创真实打样交付的紫色 2 层 STM32F103C8T6 扩展板（客编 <code>15101913A_Y1_261218</code>）。尽管软件 DRC 为 0，但拿到实物板后立刻暴露出 4 类典型“AI 丝印硬伤”。
+          前期实打紫色双层 STM32 扩展板（客编 <code>15101913A_Y1_261218</code>）尽管软件 DRC 为 0，仍暴露糊字、切字、粘连与排针缺标 4 类硬伤；v0.2 进一步加入了穿透原生 DRC 的 <code>FabGuard</code>（解析 RS-274X <code>GTS/GBS/GTP</code> 与 <code>DRL</code>，专抓绿油盖焊盘与漏钢网）。
         </p>
       </div>
       <div>
-        <div class="rule-item"><strong>实板痛点 1 · 蚂蚁糊字</strong>：阻容与芯片位号字号过小，白油印刷糊成白点 → <strong>规则 S1</strong>：位号 <code>≥40 mil</code>、逐针脚标 <code>≥35 mil</code>、线宽 <code>≥6 mil</code>，<code>TrueGate</code> 自动拦截。</div>
-        <div class="rule-item"><strong>实板痛点 2 · 压框切字</strong>：左下按键 <code>RST</code> 被切成 <code>RS</code>、<code>KEY</code> 被切成 <code>KE</code> → <strong>规则 S2</strong>：丝印包围盒距焊盘与阻焊开窗 <code>≥6 mil</code>，避开器件本体框。</div>
-        <div class="rule-item"><strong>实板痛点 3 · 字符粘连</strong>：<code>RS</code> 与 <code>SW2</code>、<code>LED1/USB1/PWR</code> 挤成一团 → <strong>规则 S3/S4</strong>：任意两条丝印净距 <code>≥8 mil</code>，全板统一 <code>0°/90°</code> 禁止 <code>180°</code> 倒立。</div>
-        <div class="rule-item"><strong>实板痛点 4 · 排针缺脚位标</strong>：排针旁只有模块名，插杜邦线仍需翻原理图 → <strong>规则 S5/S6</strong>：自动为所有外设排针生成 <code>36 mil</code> 逐针功能丝印（<code>3V3 / GND / SCL / SDA / TXD / RXD</code>）及 LED 实查极性标 <code>+A</code>。</div>
-        <div class="alert ok" style="margin-top:10px;margin-bottom:0;">
-          ✅ 以上 6 条规则均已写入 <code>skills/dupontzero/SKILL.md</code>、<code>AGENTS.md</code> 与 <code>true_gate.py</code>，并在下方 3 个真实 4 层/2 层 <code>.eprj3</code> 案例中实测达到 <strong>0 糊字 / 0 切字 / 0 粘连</strong>。
-        </div>
+        <div class="rule-item"><strong>SilkGuard S1–S6 · 自适应丝印可读性</strong>：宽净空标准 2.54mm 板自动启用 <code>38mil/7mil</code> 加粗逐针脚标与对齐网格框；紧凑板自动降级为极简无框，4 板均实现 <strong>0 糊字 / 0 切字 / 0 粘连 / 0 倒立</strong>。</div>
+        <div class="rule-item"><strong>物理优先铺铜策略（防绿油/碎铜退化）</strong>：2 层板保留表底 <code>solid</code> GND 保证回流；4/6/8 层板默认 <code>planes_only</code> 仅铺独立内电层，外层不盲灌死铜，避免绿油介质电容加载与立碑。</div>
+        <div class="rule-item"><strong>TrueGate 双锁原生 DRC</strong>：同时核验 <code>pcb_Drc.checkDetailed().violations</code> 与布尔 <code>pcb_Drc.check(true,false,false) === true</code>，彻底根治字段漂移导致的“假通过”。</div>
+        <div class="rule-item"><strong>FabGuard 实产制造包签核</strong>：无头导出真实 <code>Gerber.zip</code> + <code>PickAndPlace.csv</code> + <code>BOM_JLC.csv</code>，逐焊盘核对 <code>GTS/GBS</code> 开窗率 100%（0 盖油）与 <code>DRL</code> 钻孔 100% 对账。</div>
       </div>
     </div>
   </section>
-
-  <!-- 3. Native JLCEDA Pro Rendered Evidence Gallery -->
-  <section class="card" id="gallery">
-    <h2>🏛️ 嘉立创EDA专业版 4.1.128 原生导出的 2D / 3D 与双页原理图证据图集</h2>
-    <p style="font-size:13px;color:var(--muted);margin-top:-6px;margin-bottom:14px;">
-      由 <code>python -m dupontzero render-evidence</code> 直接驱动本机嘉立创EDA无头渲染导出，展示 45° 钝角板框、40P/44P 主排母外侧逐针丝印、北侧 RF 天线全层挖空与严格 0 错双页原理图。
-    </p>
-    <div class="cols2" style="margin-bottom:14px;">
-      <div>
-        <img class="audit-img" src="assets/evidence/case01_pcb_2d.png" alt="Case 01 STM32 4层底板 2D 预览" />
-        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Case 01 · STM32 4层底板 2D 渲染（40 针外侧丝印 + 就近去耦 + 0 飞线）</div>
-      </div>
-      <div>
-        <img class="audit-img" src="assets/evidence/case01_pcb_3d.png" alt="Case 01 STM32 4层底板 3D 预览" />
-        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Case 01 · STM32 4层底板 3D 实体渲染（双排母座 + 外设排针 + 4×M3 孔）</div>
-      </div>
-    </div>
-    <div class="cols2" style="margin-bottom:14px;">
-      <div>
-        <img class="audit-img" src="assets/evidence/case03_pcb_2d.png" alt="Case 03 ESP32-S3 4层底板 2D 预览" />
-        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Case 03 · ESP32-S3 4层底板 2D 渲染（北侧深蓝区为 4 层 RF 天线全铜挖空）</div>
-      </div>
-      <div>
-        <img class="audit-img" src="assets/evidence/case03_pcb_3d.png" alt="Case 03 ESP32-S3 4层底板 3D 预览" />
-        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Case 03 · ESP32-S3 4层底板 3D 渲染（44 针外侧逐针丝印 + 强弱电异侧分区）</div>
-      </div>
-    </div>
-    <div class="cols2">
-      <div>
-        <img class="audit-img" src="assets/evidence/case01_sch_p1.png" alt="Case 01 双页原理图第1页" />
-        <div style="font-size:12px;color:var(--muted);margin-top:6px;">双页模块化原理图 P1：核心板排母对插、显式 NC 与实查极性电源指示</div>
-      </div>
-      <div>
-        <img class="audit-img" src="assets/evidence/case01_sch_p2.png" alt="Case 01 双页原理图第2页" />
-        <div style="font-size:12px;color:var(--muted);margin-top:6px;">双页模块化原理图 P2：外设模块接口、每模块就近 100nF 去耦与 I2C 上拉</div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 4. Three Verified Real .eprj3 Case Reports -->
-  <h2 style="margin-bottom:14px;">🔬 3 个本机 JLCEDA Pro 4.1.128 实跑 .eprj3 交互签核报告</h2>
-  <div class="grid3">
-    <div class="card" style="margin-bottom:0;">
-      <h3>Case 01 · STM32F103C8T6 4层底板</h3>
-      <p style="font-size:13px;color:var(--muted);">双页模块化原理图 + 免费 4 层叠层 + 45° 钝角板框 + 40 针主排母外侧逐针丝印 + 100% 嘉立创基础库就近去耦。</p>
-      <div class="metrics">
-        <span class="m">40 针误差 0.0 mil</span>
-        <span class="m">BOM 15/15 基础库</span>
-        <span class="m">0 飞线 / 0 DRC</span>
-        <span class="m">SilkGuard 0 违规</span>
-      </div>
-      <a class="btn primary" href="case01_report.html">打开 Case 01 4层交互显微镜 →</a>
-    </div>
-
-    <div class="card" style="margin-bottom:0;">
-      <h3>Case 02 · 反插/漂移异常拦截基准</h3>
-      <p style="font-size:13px;color:var(--muted);">实测拦截底插未镜像（80 违规）、USB 遮挡、电气冲突，并在真实 .eprj3 注入 +5.0 mil 排母漂移后自动回滚清零，输出 CSV 交付包。</p>
-      <div class="metrics">
-        <span class="m">80 条反插阻断</span>
-        <span class="m">+5.0 mil 实时拦截</span>
-        <span class="m">自动回滚 0.0 mil</span>
-        <span class="m">40 针外侧全标</span>
-      </div>
-      <a class="btn primary" href="case02_report.html">打开 Case 02 拦截与回滚实证 →</a>
-    </div>
-
-    <div class="card" style="margin-bottom:0;">
-      <h3>Case 03 · ESP32-S3 44针 4层底板</h3>
-      <p style="font-size:13px;color:var(--muted);">自动避开 Strapping/PSRAM、北侧 RF 天线 4 层全铜挖空 + 0 闯入门禁、PWM 与 ADC 异侧隔离、44 针主排母外侧逐针丝印。</p>
-      <div class="metrics">
-        <span class="m">44 针误差 0.0 mil</span>
-        <span class="m">RF 4层全铜挖空</span>
-        <span class="m">0 飞线 / 0 DRC</span>
-        <span class="m">SilkGuard 0 违规</span>
-      </div>
-      <a class="btn primary" href="case03_report.html">打开 Case 03 4层交互显微镜 →</a>
-    </div>
-  </div>
 
   <footer>
-    零杜邦 DupontZero · 所有 SVG 铜层、BOM 对账与 SilkGuard 数据均由本机 JLCEDA Pro 4.1.128 真实 <code>.eprj3</code> 工程实跑产出 · MIT License · #嘉立创EDA AI生态热身赛
+    零杜邦 DupontZero v0.2.0 · 所有多层铜皮、同尺指标、Gerber 阻焊审计与 2D/3D 渲染均由本机 JLCEDA Pro 4.1.128 真实 <code>.eprj3</code> 实跑产出 · MIT License · #嘉立创EDA AI生态热身赛
   </footer>
 </div>
 
@@ -243,7 +266,7 @@ const MODS = {
   TB6612_A: { ref: "J_MOTOR",name: "TB6612_A", type: "PWM_MOTOR", ma: 10 },
 };
 
-let state = { board: "stm32", mount: "top_plug", mods: new Set(["OLED_096","MPU6050","BT_UART","NTC_ADC"]), injectBug: false };
+let state = { board: "stm32", layers: 4, pour: "auto", corner: "round", silk: "adaptive", mount: "top_plug", mods: new Set(["OLED_096","MPU6050","BT_UART","NTC_ADC"]), injectBug: false };
 const NS = "http://www.w3.org/2000/svg";
 function el(tag, attrs, parent) {
   const n = document.createElementNS(NS, tag);
@@ -255,37 +278,38 @@ function el(tag, attrs, parent) {
 function render() {
   const b = BOARDS[state.board];
   const selMods = [...state.mods].map(k => MODS[k]);
+  const resolvedPour = state.pour === "auto" ? (state.layers === 2 ? "solid" : "planes_only") : state.pour;
   const rows = [];
   let totalMa = b.baseMa;
   for (const m of selMods) {
     totalMa += m.ma;
     if (m.type === "I2C") {
-      rows.push([m.name, "SCL", b.map.I2C_SCL, "I2C1_SCL（共享总线 + 板载 10k 上拉）"]);
-      rows.push([m.name, "SDA", b.map.I2C_SDA, "I2C1_SDA（共享总线 + 板载 10k 上拉）"]);
+      rows.push([m.name, "SCL", b.map.I2C_SCL, "I2C1_SCL（共享总线 + 10k 上拉）"]);
+      rows.push([m.name, "SDA", b.map.I2C_SDA, "I2C1_SDA（共享总线 + 10k 上拉）"]);
     } else if (m.type === "UART") {
-      if (state.injectBug) {
-        rows.push([m.name, "TXD", b.map.UART_TX, "⛔ 冲突：TX-TX 同向未交叉！"]);
-      } else {
+      if (state.injectBug) rows.push([m.name, "TXD", b.map.UART_TX, "⛔ 冲突：TX-TX 同向未交叉！"]);
+      else {
         rows.push([m.name, "RXD", b.map.UART_TX, "UART_RX ← MCU_TX（自动交叉）"]);
         rows.push([m.name, "TXD", b.map.UART_RX, "UART_TX → MCU_RX（自动交叉）"]);
       }
     } else if (m.type === "ADC") {
-      rows.push([m.name, state.injectBug ? "OUT(5V)" : "AIN", b.map.ADC, state.injectBug ? "⛔ 冲突：5V 直灌非 5V 耐压 ADC 脚！" : "3.3V ADC 采样 + 就近 100nF 去耦"]);
+      rows.push([m.name, state.injectBug ? "OUT(5V)" : "AIN", b.map.ADC, state.injectBug ? "⛔ 冲突：5V 直灌 3.3V ADC！" : "3.3V ADC + 就近 100nF 去耦"]);
     } else if (m.type === "PWM_MOTOR") {
-      rows.push([m.name, "PWMA / IN1 / IN2", `${b.map.PWM}/${b.map.IN1}/${b.map.IN2}`, "PWM+GPIO 驱动（已避开保留脚）"]);
+      rows.push([m.name, "PWMA/IN1/IN2", `${b.map.PWM}/${b.map.IN1}/${b.map.IN2}`, "PWM 驱动（强弱电异侧隔离）"]);
     }
   }
 
   const alertBox = document.getElementById("simAlert");
   if (state.mount === "bad_mirror") {
     alertBox.className = "alert fail";
-    alertBox.innerHTML = `⛔ <strong>LockGuard 阻断（${b.pins*2} 条违规）：</strong>底面反插未执行刚体 X 轴镜像（<code>x' = -x</code>），左右排母 <code>H_LEFT ↔ H_RIGHT</code> 脚序左右互换，上电将瞬间烧毁核心板！`;
+    alertBox.innerHTML = `⛔ <strong>LockGuard 阻断（${b.pins*2} 条违规）：</strong>底插未执行 X 轴镜像（<code>x' = -x</code>），左右排母互换，上电将烧毁核心板！`;
   } else if (state.injectBug) {
     alertBox.className = "alert fail";
-    alertBox.innerHTML = `⛔ <strong>PinOrchestrator 电气防呆阻断：</strong>拦截到 <code>UART_TX_TO_TX_MISSING_CROSSOVER</code> 与 <code>VOLTAGE_DOMAIN_HAZARD (5V → 3.3V ADC)</code>，禁止生成原生工程！`;
+    alertBox.innerHTML = `⛔ <strong>PinOrchestrator 阻断：</strong>拦截 <code>UART_TX_TO_TX_MISSING_CROSSOVER</code> 与 <code>VOLTAGE_DOMAIN_HAZARD</code>，禁止生成工程！`;
   } else {
+    const pourDesc = resolvedPour === "planes_only" ? "仅内电层参考面（表层免碎铜与绿油电容加载）" : "表底层全 GND 铺铜（2L 连续回流）";
     alertBox.className = "alert ok";
-    alertBox.innerHTML = `✅ <strong>全项通过：</strong>${b.label}（${state.mount === "bottom_plug" ? "底插已自动 X 轴镜像" : "顶插标准对插"}），${b.avoid}，排母坐标指纹已锁定（0.000 mil）。`;
+    alertBox.innerHTML = `✅ <strong>${state.layers} 层物理优先方案就绪：</strong>${b.label} · 铺铜 <code>${resolvedPour}</code>（${pourDesc}）· 板角 <code>${state.corner}</code> · 丝印 <code>${state.silk}</code> · ${b.avoid}。`;
   }
 
   document.getElementById("pinTable").innerHTML = rows.map(r =>
@@ -295,69 +319,72 @@ function render() {
   const pct = Math.min(100, Math.round((totalMa / b.limitMa) * 100));
   document.getElementById("pwrLabel").textContent = `3.3V 电流预算：${totalMa} / ${b.limitMa} mA (${pct}%)`;
   document.getElementById("pwrBar").style.width = pct + "%";
-  document.getElementById("lockLabel").textContent = state.mount === "bad_mirror" ? "⛔ 镜像反插违规！" : `LockGuard 排母误差：0.000 mil (${b.pins} 针)`;
+  document.getElementById("lockLabel").textContent = state.mount === "bad_mirror" ? "⛔ 镜像反插违规！" : `LockGuard：0.000 mil (${b.pins} 针) · ${state.layers}L`;
 
   const cfg = {
-    case_id: `custom_${state.board}_carrier`,
+    case_id: `custom_${state.board}_${state.layers}l`,
     core_board: b.id,
-    layers: 4,
+    layers: state.layers,
     multi_page: true,
+    corner_style: state.corner,
+    corner_radius_mil: state.corner === "square" ? 0 : 120,
+    pour_policy: state.pour,
+    silk_style: state.silk,
     mount: state.mount === "bad_mirror" ? "bottom_plug" : state.mount,
     modules: selMods.map(m => ({ ref: m.ref, name: m.name, type: m.type, domain: "3V3", current_3v3_ma: m.ma }))
   };
   document.getElementById("jsonOut").textContent = JSON.stringify(cfg, null, 2);
 
-  // Draw crisp real-time SVG preview (45° chamfered blunt corners + RF Antenna keepout on ESP32-S3)
   const svg = document.getElementById("simSvg");
   svg.innerHTML = "";
-  const ch = 18;
-  const boardPts = `${20+ch},16 ${620-ch},16 620,${16+ch} 620,${344-ch} ${620-ch},344 ${20+ch},344 20,${344-ch} 20,${16+ch}`;
-  el("polygon", {points:boardPts,fill:"#0d241b",stroke:"#facc15","stroke-width":2.5,"stroke-linejoin":"round"}, svg);
-  // 4x M3 holes
-  for (const [mx,my] of [[46,42],[594,42],[46,318],[594,318]]) {
+  const fillCol = resolvedPour === "solid" ? "#0e2c21" : "#0b1f2e";
+  if (state.corner === "chamfer") {
+    const ch = 20;
+    const pts = `${20+ch},16 ${620-ch},16 620,${16+ch} 620,${344-ch} ${620-ch},344 ${20+ch},344 20,${344-ch} 20,${16+ch}`;
+    el("polygon", {points:pts, fill:fillCol, stroke:"#2dd4bf", "stroke-width":2.5}, svg);
+  } else {
+    el("rect", {x:20, y:16, width:600, height:328, rx: state.corner === "round" ? 22 : 0, fill:fillCol, stroke:"#2dd4bf", "stroke-width":2.5}, svg);
+  }
+  for (const [mx,my] of [[48,44],[592,44],[48,316],[592,316]]) {
     el("circle", {cx:mx,cy:my,r:10,fill:"#070b15",stroke:"#cbd5e1","stroke-width":2}, svg);
   }
-  // Core board courtyard
-  const cw = state.board === "esp32s3" ? 170 : 130;
+  const cw = state.board === "esp32s3" ? 172 : 132;
   const cx0 = 320 - cw/2;
-  el("rect", {x:cx0,y:72,width:cw,height:218,fill:"rgba(56,189,248,0.08)",stroke:"#f8fafc","stroke-dasharray":"6 4","stroke-width":1.5}, svg);
+  el("rect", {x:cx0,y:72,width:cw,height:218,fill:"rgba(56,189,248,0.08)",stroke:"#f8fafc","stroke-dasharray":"6 4","stroke-width":1.4}, svg);
   if (state.board === "esp32s3") {
     el("rect", {x:cx0-8,y:22,width:cw+16,height:26,rx:4,fill:"rgba(245,158,11,0.14)",stroke:"#f59e0b","stroke-dasharray":"5 3","stroke-width":1.4}, svg);
     const rfT = el("text", {x:320,y:39,"text-anchor":"middle",fill:"#fde68a","font-size":9.5,"font-family":"monospace"}, svg);
-    rfT.textContent = "RF ANTENNA KEEPOUT (NO COPPER)";
+    rfT.textContent = `RF ANTENNA KEEPOUT (${state.layers}L NO COPPER)`;
   }
   const usbY = b.usb === "NORTH" ? 26 : 310;
   el("rect", {x:284,y:usbY,width:72,height:18,rx:3,fill:"rgba(245,158,11,0.22)",stroke:"#f59e0b","stroke-width":1.2}, svg);
   const ut = el("text", {x:320,y:usbY+13,"text-anchor":"middle",fill:"#fde68a","font-size":10,"font-family":"monospace"}, svg);
   ut.textContent = `USB (${b.usb})`;
 
-  // Left & Right mating headers (color-swapped cleanly on bottom mirror!)
   const mirrored = state.mount === "bottom_plug";
   const leftCol = mirrored ? "#38bdf8" : "#facc15";
   const rightCol = mirrored ? "#facc15" : "#38bdf8";
-  const lTitle = el("text", {x:cx0+14,y:64,"text-anchor":"end",fill:leftCol,"font-size":11,"font-family":"monospace"}, svg);
-  lTitle.textContent = mirrored ? "H_RIGHT(镜像)" : "H_LEFT";
-  const rTitle = el("text", {x:cx0+cw-14,y:64,"text-anchor":"start",fill:rightCol,"font-size":11,"font-family":"monospace"}, svg);
-  rTitle.textContent = mirrored ? "H_LEFT(镜像)" : "H_RIGHT";
-
+  if (state.silk === "adaptive") {
+    el("rect", {x:cx0-36,y:76,width:30,height:210,fill:"none",stroke:"rgba(248,250,252,0.55)","stroke-width":1.2}, svg);
+    el("rect", {x:cx0+cw+6,y:76,width:30,height:210,fill:"none",stroke:"rgba(248,250,252,0.55)","stroke-width":1.2}, svg);
+  }
   const nRow = b.pins / 2;
   for (let i=0;i<nRow;i++) {
     const py = 84 + i * (194 / (nRow - 1));
-    el("circle", {cx:cx0+14,cy:py,r:3.5,fill:leftCol}, svg);
-    el("circle", {cx:cx0+cw-14,cy:py,r:3.5,fill:rightCol}, svg);
+    el("circle", {cx:cx0+14,cy:py,r:3.4,fill:leftCol}, svg);
+    el("circle", {cx:cx0+cw-14,cy:py,r:3.4,fill:rightCol}, svg);
     if (state.mount === "bad_mirror" && i % 3 === 0) {
       el("line", {x1:cx0+14,y1:py,x2:cx0+cw-14,y2:py,stroke:"#ef4444","stroke-width":2,"stroke-dasharray":"4 3"}, svg);
     }
   }
-  // Peripheral headers + per-pin silkscreen labels on left & right wings
   selMods.forEach((m, idx) => {
     const onLeft = idx % 2 === 0;
-    const mx = onLeft ? 105 : 535;
-    const my = 86 + Math.floor(idx / 2) * 86;
+    const mx = onLeft ? 98 : 542;
+    const my = 84 + Math.floor(idx / 2) * 86;
     const lbls = m.type === "I2C" ? ["3V3","GND","SCL","SDA"] : m.type === "UART" ? ["3V3","GND","TXD","RXD"] : m.type === "ADC" ? ["3V3","GND","AIN"] : ["3V3","GND","PWM","IN1","IN2"];
-    el("rect", {x:mx-16,y:my-8,width:32,height:lbls.length*13+6,rx:4,fill:"#162241",stroke:"#38bdf8","stroke-width":1.5}, svg);
-    const mt = el("text", {x:mx,y:my-14,"text-anchor":"middle",fill:"#f8fafc","font-size":11,"font-family":"monospace"}, svg);
-    mt.textContent = `${m.ref} (${m.type})`;
+    el("rect", {x:mx-14,y:my-8,width:28,height:lbls.length*13+6,rx:4,fill:"#162241",stroke:"#38bdf8","stroke-width":1.4}, svg);
+    const mt = el("text", {x:onLeft ? mx+20 : mx-20,y:my+14,"text-anchor":onLeft?"start":"end",fill:"#f8fafc","font-size":10,"font-family":"monospace"}, svg);
+    mt.textContent = m.ref;
     lbls.forEach((lb, j) => {
       const py = my + 2 + j * 13;
       el("circle", {cx:mx,cy:py,r:3,fill:lb==="GND"?"#22c55e":lb==="3V3"?"#f97316":"#38bdf8"}, svg);
@@ -367,15 +394,21 @@ function render() {
   });
 }
 
-document.querySelectorAll("[data-board]").forEach(btn => btn.addEventListener("click", () => {
-  document.querySelectorAll("[data-board]").forEach(x => x.classList.remove("on"));
-  btn.classList.add("on"); state.board = btn.dataset.board; render();
-}));
-document.querySelectorAll("[data-mount]").forEach(btn => btn.addEventListener("click", () => {
-  document.querySelectorAll("[data-mount]").forEach(x => x.classList.remove("on","danger"));
-  btn.classList.add(btn.dataset.mount === "bad_mirror" ? "danger" : "on");
-  state.mount = btn.dataset.mount; render();
-}));
+function bindGroup(attr, key, transform = v => v) {
+  document.querySelectorAll(`[${attr}]`).forEach(btn => btn.addEventListener("click", () => {
+    document.querySelectorAll(`[${attr}]`).forEach(x => x.classList.remove("on","danger"));
+    const v = btn.getAttribute(attr);
+    btn.classList.add(v === "bad_mirror" ? "danger" : "on");
+    state[key] = transform(v);
+    render();
+  }));
+}
+bindGroup("data-board", "board");
+bindGroup("data-layers", "layers", Number);
+bindGroup("data-pour", "pour");
+bindGroup("data-corner", "corner");
+bindGroup("data-silk", "silk");
+bindGroup("data-mount", "mount");
 document.querySelectorAll("[data-mod]").forEach(btn => btn.addEventListener("click", () => {
   const k = btn.dataset.mod;
   if (state.mods.has(k) && state.mods.size > 1) { state.mods.delete(k); btn.classList.remove("on"); }

@@ -3,73 +3,256 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>DupontZero · case02_fault_injection 实铜与防插反交互签核报告</title>
+<title>DupontZero v0.2 · case02_fault_injection 自适应物理优先与制造签核工作台</title>
 <style>
-  :root { --bg:#0b1020; --card:#131b31; --border:#253256; --text:#e8eefc; --muted:#97a6cc; --ok:#22c55e; --fail:#ef4444; --warn:#f59e0b; --accent:#38bdf8; }
+  :root { --bg:#080d1a; --card:#10182b; --panel:#0b1222; --border:#233154; --text:#e8eefc; --muted:#94a3c8; --ok:#22c55e; --fail:#ef4444; --warn:#f59e0b; --accent:#38bdf8; --purple:#a855f7; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); line-height:1.55; }
-  .wrap { max-width:1240px; margin:0 auto; padding:24px; }
-  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid var(--border); padding-bottom:16px; margin-bottom:20px; }
-  h1 { margin:0; font-size:22px; }
-  h2 { margin:0 0 12px; font-size:16px; color:var(--accent); }
-  .sub { color:var(--muted); font-size:13px; }
+  .wrap { max-width:1320px; margin:0 auto; padding:22px; }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid var(--border); padding-bottom:14px; margin-bottom:18px; }
+  h1 { margin:0; font-size:21px; }
+  h2 { margin:0 0 12px; font-size:15.5px; color:var(--accent); }
+  .sub { color:var(--muted); font-size:12.5px; }
   .badge { padding:6px 14px; border-radius:999px; font-weight:700; font-size:13px; }
   .badge.ok { background:rgba(34,197,94,.16); color:var(--ok); border:1px solid rgba(34,197,94,.45); }
   .badge.fail { background:rgba(239,68,68,.16); color:var(--fail); border:1px solid rgba(239,68,68,.45); }
-  .grid4 { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; margin-bottom:18px; }
-  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:18px; }
-  .kpi { background:#0e1528; border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
+  .grid4 { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-bottom:16px; }
+  .grid6 { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .kpi { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:11px 13px; }
   .kpi .k { font-size:12px; color:var(--muted); }
-  .kpi .v { font-size:20px; font-weight:700; margin-top:4px; }
+  .kpi .v { font-size:18px; font-weight:700; margin-top:3px; }
   .ok { color:var(--ok); } .fail { color:var(--fail); } .warn { color:var(--warn); }
-  .toolbar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
-  button.tog { background:#1b2644; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:6px 12px; cursor:pointer; font-size:12px; }
-  button.tog.on { background:#1d4ed8; border-color:#60a5fa; }
-  button.tog.danger { background:#7f1d1d; border-color:#f87171; }
-  .viewer { background:#070b15; border:1px solid var(--border); border-radius:10px; overflow:hidden; position:relative; }
-  svg#pcb { width:100%; height:520px; display:block; }
-  #tip { position:absolute; right:12px; bottom:12px; background:rgba(11,16,32,.92); border:1px solid var(--border); padding:8px 12px; border-radius:8px; font-size:12px; color:var(--text); pointer-events:none; }
-  .cols { display:grid; grid-template-columns:1.2fr 1fr; gap:16px; }
+  .wb-top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  button.tog { background:#182340; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:5px 11px; cursor:pointer; font-size:12px; transition:.12s; }
+  button.tog:hover { border-color:var(--accent); }
+  button.tog.on { background:#1d4ed8; border-color:#60a5fa; color:#fff; }
+  button.tog.danger { background:#7f1d1d; border-color:#f87171; color:#fff; }
+  .dual-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .dual-grid.single { grid-template-columns:1fr; }
+  @media (max-width:960px) { .dual-grid { grid-template-columns:1fr; } }
+  .pane { background:#060a14; border:1px solid var(--border); border-radius:10px; overflow:hidden; position:relative; }
+  .pane-head { display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:#0d1527; border-bottom:1px solid var(--border); font-size:12.5px; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; }
+  svg.pcb-svg { width:100%; height:470px; display:block; cursor:crosshair; }
+  #tip { margin-top:8px; background:var(--panel); border:1px solid var(--border); padding:8px 12px; border-radius:8px; font-size:12px; color:var(--muted); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+  .mbar-wrap { margin-top:14px; padding-top:12px; border-top:1px solid var(--border); }
+  .mbar-row { display:grid; grid-template-columns:175px 1fr 78px 66px; gap:10px; align-items:center; margin-bottom:10px; font-size:12.5px; }
+  @media (max-width:700px) { .mbar-row { grid-template-columns:120px 1fr 64px 54px; font-size:11.5px; } }
+  .mbar-label { color:#cbd5e1; }
+  .mbar-tracks { display:flex; flex-direction:column; gap:5px; }
+  .mbar-track { height:8px; background:#0a1122; border-radius:999px; overflow:hidden; border:1px solid #1c2947; }
+  .mbar-old { height:100%; background:linear-gradient(90deg,#7c3aed,#a855f7); border-radius:999px; }
+  .mbar-new { height:100%; background:linear-gradient(90deg,#10b981,#2dd4bf); border-radius:999px; }
+  .mbar-vals { text-align:right; font-family:monospace; font-size:11.5px; line-height:1.35; }
+  .mbar-v-old { color:#c084fc; } .mbar-v-new { color:#5eead4; font-weight:700; }
+  .mbar-delta { text-align:right; font-family:monospace; font-weight:700; font-size:12.5px; }
+  .cols { display:grid; grid-template-columns:1.15fr 1fr; gap:16px; }
   @media (max-width:900px) { .cols { grid-template-columns:1fr; } }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  th,td { border-bottom:1px solid var(--border); padding:8px 6px; text-align:left; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th,td { border-bottom:1px solid var(--border); padding:7px 6px; text-align:left; }
   th { color:var(--muted); font-weight:600; }
+  code { background:#0a1122; padding:2px 5px; border-radius:4px; color:#7dd3fc; font-size:12px; }
   .pill { background:rgba(56,189,248,.16); color:var(--accent); padding:2px 8px; border-radius:6px; font-family:monospace; }
   .warn-tag { display:inline-block; background:rgba(245,158,11,.15); color:var(--warn); border:1px solid rgba(245,158,11,.4); padding:4px 10px; border-radius:999px; font-size:12px; margin:4px 6px 4px 0; }
-  .mirror-box { padding:12px; border-radius:10px; border:1px dashed var(--border); margin-top:10px; font-size:13px; }
+  .mirror-box { padding:10px 14px; border-radius:10px; border:1px dashed #ef4444; background:rgba(239,68,68,.12); margin-top:10px; font-size:13px; display:none; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <div>
-      <h1>零杜邦 DupontZero · case02_fault_injection 交互式工程签核报告</h1>
-      <div class="sub">核心板：STM32F103C8T6_Core_40P ｜ 原理图页数：2 页 ｜ 铺铜层数：2 铜区 ｜ #嘉立创EDA AI生态热身赛</div>
+      <h1>零杜邦 DupontZero v0.2 · case02_fault_injection 物理优先签核工作台</h1>
+      <div class="sub">核心板：STM32F103C8T6_Core_40P ｜ 2 层板 (63.5 × 75.69 mm) ｜ 双页原理图 ｜ #嘉立创EDA AI生态热身赛</div>
     </div>
     <span class="badge ok">PASS · 全部签核通过</span>
   </header>
 
-  <div class="grid4">
+  <div class="grid6">
     <div class="kpi"><div class="k">排母对插误差 (LockGuard)</div><div class="v ok">0.0 mil (40 针)</div></div>
-    <div class="kpi"><div class="k">分页全量飞线 / 原生 DRC</div><div class="v ok">0 飞线 / 0 DRC</div></div>
-    <div class="kpi"><div class="k">双会话重开实铜一致性</div><div class="v ok">100% 一致 (2 层铜皮)</div></div>
-    <div class="kpi"><div class="k">BOM-实板 C 号一致性</div><div class="v ok">100% 匹配</div></div>
+    <div class="kpi"><div class="k">双锁严格 DRC / 分页飞线</div><div class="v ok">0 DRC / 0 飞线</div></div>
+    <div class="kpi"><div class="k">阻焊开窗 (FabGuard GTS/GBS)</div><div class="v ok">100.0% (0 盖油)</div></div>
+    <div class="kpi"><div class="k">近距平行串扰 (&lt;3W) / 直角</div><div class="v ok">0.0 mm / 11 直角</div></div>
+    <div class="kpi"><div class="k">重开实铜一致性</div><div class="v ok">100% 一致 (2 铜区)</div></div>
+    <div class="kpi"><div class="k">去耦环路均值 / BOM 匹配</div><div class="v ok">3.49 mm / 100%</div></div>
   </div>
 
+  
+        <section class="card">
+          <h2>🧭 自适应物理优先工程决策（不盲套固定模板，按板型与物理特性自动择优）</h2>
+          <div class="grid4" style="margin-bottom:0;">
+            <div class="kpi">
+              <div class="k">叠层架构 (2L)</div>
+              <div class="v" style="font-size:14px;color:var(--accent);">2L: L1(Top Sig+GND) / L2(Bot Sig+GND)</div>
+            </div>
+            <div class="kpi">
+              <div class="k">铺铜 / 阻焊介质策略：<code>solid</code></div>
+              <div class="sub" style="margin-top:4px;">按配置启用表层+内层全铺铜（solid），强化屏蔽与铜箔对称性</div>
+            </div>
+            <div class="kpi">
+              <div class="k">板角结构策略：<code>chamfer</code> (R=100 mil)</div>
+              <div class="sub" style="margin-top:4px;">按配置启用 45° 工业倒角（100 mil），兼顾治具夹持与防划手</div>
+            </div>
+            <div class="kpi">
+              <div class="k">丝印可读性策略：<code>minimal</code></div>
+              <div class="sub" style="margin-top:4px;">按配置启用极简无框清晰丝印（minimal），最大化留白空间</div>
+            </div>
+          </div>
+        </section>
+
   <section class="card">
-    <h2>SilkGuard 实板丝印可读性体检（源自真实嘉立创打样紫板 6 条规则）</h2>
-    <div class="grid4" style="margin-bottom:0;">
-      <div class="kpi"><div class="k">清晰丝印总数（含逐针脚标）</div><div class="v ok">53 条</div></div>
-      <div class="kpi"><div class="k">S1 过小糊字 (&lt;35mil/6mil)</div><div class="v ok">0 处</div></div>
-      <div class="kpi"><div class="k">S2 压焊盘开窗裁切</div><div class="v ok">0 处</div></div>
-      <div class="kpi"><div class="k">S3 字符间粘连 / S4 倒立字</div><div class="v ok">0 / 0</div></div>
+    <div class="wb-top">
+      <h2 style="margin:0;">🔬 同尺前后对比 &amp; 多层铜皮交互工作台（纯离线解析真实 <code>.epcb2</code>）</h2>
+      <div class="toolbar" id="layerBar"><button class="tog on" data-mode="all">叠看</button><button class="tog" data-mode="layer-1" style="border-left:3px solid #ef4444">L1 顶层</button><button class="tog" data-mode="layer-2" style="border-left:3px solid #3b82f6">L2 底层</button></div>
+    </div>
+    <div class="toolbar" style="margin-bottom:10px;">
+      <button class="tog on" id="btnCompare">⚖ 同尺前后对比</button>
+      <button class="tog on" data-ov="pads">焊盘 / 4×M3</button>
+      <button class="tog on" data-ov="silk3">顶层丝印与网格</button>
+      <button class="tog" data-ov="silk4">底层丝印 (L4)</button>
+      <button class="tog" id="btnMirrorSim">⚡ 模拟忘做底插 X 轴镜像</button>
+      <button class="tog" id="btnZoomIn">＋ 放大</button>
+      <button class="tog" id="btnZoomOut">－ 缩小</button>
+      <button class="tog" id="btnZoomReset">↺ 重置视角</button>
+    </div>
+
+    <div id="dualGrid" class="dual-grid">
+      <div class="pane" id="paneOld">
+        <div class="pane-head">
+          <span><span class="dot" style="background:#a855f7;"></span><strong>v0.1 旧版实测基线（横排外设 + 表层满灌铜）</strong></span>
+          <span class="sub" style="font-family:monospace;">87.38 × 78.74 mm</span>
+        </div>
+        <svg id="pcbOld" class="pcb-svg" viewBox="-260.1 -90.0 3760.2 3420.0" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <div class="pane" id="paneNew">
+        <div class="pane-head">
+          <span><span class="dot" style="background:#2dd4bf;"></span><strong>DupontZero v0.2 · 2 层实跑签核版</strong></span>
+          <span class="sub" style="font-family:monospace;">63.5 × 75.69 mm</span>
+        </div>
+        <svg id="pcbNew" class="pcb-svg" viewBox="-260.1 -90.0 3760.2 3420.0" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+    </div>
+
+    <div id="tip">
+      <span id="tipText">点击任意板图位置即可同步白圈放大定位（滚轮缩放 / 右键或拖拽平移）· 悬停任意焊盘读取精确坐标与网络</span>
+      <span class="sub">两板严格同比例尺 · 虚线框为 v0.1 原板框对比</span>
+    </div>
+    <div id="mirrorBanner" class="mirror-box">
+      <strong class="fail">⛔ LockGuard 阻断警告：</strong>检测到未执行底插刚体 X 轴镜像（<code>x' = -x</code>），左右双排母 <code>H_LEFT ↔ H_RIGHT</code> 脚序整体互换，上电将导致 <strong>5V / 3V3 / GND 电源反接烧毁核心板</strong>！
+    </div>
+
+    <div class="mbar-wrap">
+      <div class="sub" style="margin-bottom:10px;">📊 实测工程指标量化对比（紫条 = v0.1 未优化实测基线 ｜ 青条 = DupontZero v0.2 本次真实 <code>.epcb2</code> 实测值）：</div>
+      
+        <div class="mbar-row">
+          <div class="mbar-label">板面积 mm²</div>
+          <div class="mbar-tracks">
+            <div class="mbar-track"><div class="mbar-old" style="width:100.0%"></div></div>
+            <div class="mbar-track"><div class="mbar-new" style="width:69.9%"></div></div>
+          </div>
+          <div class="mbar-vals">
+            <div class="mbar-v-old">6880.30</div>
+            <div class="mbar-v-new">4806.30</div>
+          </div>
+          <div class="mbar-delta ok">-30.1%</div>
+        </div>
+
+        <div class="mbar-row">
+          <div class="mbar-label">走线总长 mm</div>
+          <div class="mbar-tracks">
+            <div class="mbar-track"><div class="mbar-old" style="width:70.1%"></div></div>
+            <div class="mbar-track"><div class="mbar-new" style="width:100.0%"></div></div>
+          </div>
+          <div class="mbar-vals">
+            <div class="mbar-v-old">451.11</div>
+            <div class="mbar-v-new">643.11</div>
+          </div>
+          <div class="mbar-delta warn">+42.6%</div>
+        </div>
+
+        <div class="mbar-row">
+          <div class="mbar-label">近距平行串扰 (&lt;3W) mm</div>
+          <div class="mbar-tracks">
+            <div class="mbar-track"><div class="mbar-old" style="width:100.0%"></div></div>
+            <div class="mbar-track"><div class="mbar-new" style="width:0.0%"></div></div>
+          </div>
+          <div class="mbar-vals">
+            <div class="mbar-v-old">75.06</div>
+            <div class="mbar-v-new">0.00</div>
+          </div>
+          <div class="mbar-delta ok">-100.0%</div>
+        </div>
+
+        <div class="mbar-row">
+          <div class="mbar-label">原生严格 DRC 违例 / 处</div>
+          <div class="mbar-tracks">
+            <div class="mbar-track"><div class="mbar-old" style="width:100.0%"></div></div>
+            <div class="mbar-track"><div class="mbar-new" style="width:0.0%"></div></div>
+          </div>
+          <div class="mbar-vals">
+            <div class="mbar-v-old">38.00</div>
+            <div class="mbar-v-new">0.00</div>
+          </div>
+          <div class="mbar-delta ok">-100.0%</div>
+        </div>
+
+        <div class="mbar-row">
+          <div class="mbar-label">去耦电容均值距离 mm</div>
+          <div class="mbar-tracks">
+            <div class="mbar-track"><div class="mbar-old" style="width:100.0%"></div></div>
+            <div class="mbar-track"><div class="mbar-new" style="width:81.9%"></div></div>
+          </div>
+          <div class="mbar-vals">
+            <div class="mbar-v-old">4.26</div>
+            <div class="mbar-v-new">3.49</div>
+          </div>
+          <div class="mbar-delta ok">-18.1%</div>
+        </div>
     </div>
   </section>
 
   
         <section class="card">
-          <h2>异常注入与自动回滚实证（Case 02）</h2>
-          <div class="grid4">
+          <h2>🏭 FabGuard 制造包导出与 Gerber / Excellon 交叉签核（超越原生 DRC 的实板阻焊核验）</h2>
+          <div class="grid4" style="margin-bottom:0;">
+            <div class="kpi">
+              <div class="k">Gerber 层齐全度（2 层）</div>
+              <div class="v ok">15 文件 · 0 缺层</div>
+              <div class="sub">GKO: 63.5 × 75.692 mm (≤100×100 ✓)</div>
+            </div>
+            <div class="kpi">
+              <div class="k">阻焊开窗核验（GTS / GBS 防绿油盖盘）</div>
+              <div class="v ok">100.0% (110 焊盘面)</div>
+              <div class="sub">被绿油覆盖（Tented）焊盘：0 处</div>
+            </div>
+            <div class="kpi">
+              <div class="k">SMT 钢网开窗（GTP）与贴片坐标（CPL）</div>
+              <div class="v ok">100.0% (14 SMD)</div>
+              <div class="sub">CPL 11 颗 · 官方 BOM 7 行</div>
+            </div>
+            <div class="kpi">
+              <div class="k">Excellon 钻孔对账（PTH + NPTH vs .epcb2）</div>
+              <div class="v ok">85 + 4 = 89 孔</div>
+              <div class="sub">其中过孔 37 颗 · 4×M3 NPTH 完整</div>
+            </div>
+          </div>
+        </section>
+
+  <section class="card">
+    <h2>🖌️ SilkGuard S1–S6 实板丝印可读性体检（源自真实嘉立创紫板取证）</h2>
+    <div class="grid4" style="margin-bottom:0;">
+      <div class="kpi"><div class="k">高清晰丝印总数（含顶/底面逐针标）</div><div class="v ok">60 条</div></div>
+      <div class="kpi"><div class="k">S1 过小糊字 (&lt;35mil)</div><div class="v ok">0 处</div></div>
+      <div class="kpi"><div class="k">S2 压焊盘开窗裁切</div><div class="v ok">0 处</div></div>
+      <div class="kpi"><div class="k">S3 字符粘连 / S4 倒立字</div><div class="v ok">0 / 0</div></div>
+    </div>
+  </section>
+
+  
+        <section class="card">
+          <h2>🛡️ 异常注入与自动回滚实证（Case 02）</h2>
+          <div class="grid4" style="margin-bottom:0;">
             <div class="kpi"><div class="k">底插未镜像反接拦截</div><div class="v ok">80 条违规拦截</div></div>
             <div class="kpi"><div class="k">机械限高 / USB 遮挡</div><div class="v ok">2 类碰撞捕获</div></div>
             <div class="kpi"><div class="k">实板排母 +5 mil 漂移</div><div class="v ok">检出 5.0 mil 阻断</div></div>
@@ -77,31 +260,9 @@
           </div>
         </section>
 
-  <section class="card">
-    <h2>真实 .epcb2 几何与图层交互显微镜（纯本地零上传渲染）</h2>
-    <div class="toolbar">
-      <button class="tog on" data-layer="l1">L1 顶层走线 (红)</button>
-      <button class="tog on" data-layer="l2">L2 底层走线 (蓝)</button>
-      <button class="tog on" data-layer="planes">内层 GND/3V3 平面</button>
-      <button class="tog on" data-layer="pads">焊盘 / 4×M3 安装孔</button>
-      <button class="tog on" data-layer="silk">防插反丝印与标识</button>
-      <button class="tog" id="btnMirrorSim">⚡ 模拟：忘做底插 X 轴镜像（烧板演示）</button>
-      <button class="tog" id="btnZoomIn">＋ 放大</button>
-      <button class="tog" id="btnZoomOut">－ 缩小</button>
-      <button class="tog" id="btnZoomReset">↺ 重置视角</button>
-    </div>
-    <div class="viewer">
-      <svg id="pcb" viewBox="-280.0 -110.0 3760.0 3420.0" preserveAspectRatio="xMidYMid meet" style="cursor:grab;"></svg>
-      <div id="tip">滚轮缩放 / 拖拽平移 · 悬停任意焊盘或排母查看精确 (X, Y) 坐标与网络</div>
-    </div>
-    <div id="mirrorBanner" class="mirror-box" style="display:none;border-color:#ef4444;background:rgba(239,68,68,.12);">
-      <strong class="fail">⛔ LockGuard 阻断警告：</strong>检测到未执行底插刚体 X 轴镜像（<code>x' = -x</code>），左右双排母 <code>H_LEFT ↔ H_RIGHT</code> 脚序整体互换，上电将导致 <strong>5V / 3V3 / GND 电源反接烧毁核心板</strong>！
-    </div>
-  </section>
-
   <div class="cols">
     <section class="card">
-      <h2>官方库实查板载 BOM（杜绝盲猜 C 号）</h2>
+      <h2>📦 官方库实查板载 BOM（100% 嘉立创基础库 · 杜绝盲猜 C 号）</h2>
       <table>
         <thead><tr><th>功能角色</th><th>实查型号</th><th>立创 C 号</th><th>用量</th></tr></thead>
         <tbody><tr><td>I2C1_SCL/SDA pull-ups (2x)</td><td><code>0603WAF1002T5E</code></td><td><span class='pill'>C25804</span></td><td>2</td></tr>
@@ -113,16 +274,16 @@
     </section>
 
     <section class="card">
-      <h2>原生工程 SHA-256 溯源哈希与能力边界</h2>
+      <h2>🔐 原生工程 SHA-256 溯源哈希与能力边界</h2>
       <table>
         <thead><tr><th>原生文档</th><th>SHA-256（前 16 位）</th></tr></thead>
-        <tbody><tr><td><code>case02_fault_injection.eprj3</code></td><td><code>1afcb8cbe3847919</code></td></tr>
-<tr><td><code>pcb/PCB1.epcb2</code></td><td><code>08368bf3fea8c0fe</code></td></tr>
-<tr><td><code>sch/Schematic1/P1.esch2</code></td><td><code>3b887fdea9d4ffa5</code></td></tr>
-<tr><td><code>sch/Schematic1/P2.esch2</code></td><td><code>b5c7c982be0b678c</code></td></tr>
-<tr><td><code>sch/Schematic1/Schematic1.ecfg</code></td><td><code>f08d40da4012b897</code></td></tr></tbody>
+        <tbody><tr><td><code>case02_fault_injection.eprj3</code></td><td><code>c354804afd7eba2c</code></td></tr>
+<tr><td><code>pcb/PCB1.epcb2</code></td><td><code>f7ae45d95ce455c3</code></td></tr>
+<tr><td><code>sch/Schematic1/P1.esch2</code></td><td><code>1d1e5adf9b46674f</code></td></tr>
+<tr><td><code>sch/Schematic1/P2.esch2</code></td><td><code>0b84aba3cd204ecd</code></td></tr>
+<tr><td><code>sch/Schematic1/Schematic1.ecfg</code></td><td><code>2992f9bd4afa26a0</code></td></tr></tbody>
       </table>
-      <div style="margin-top:14px;">
+      <div style="margin-top:12px;">
         <div class="sub" style="margin-bottom:6px;">诚实签核声明 —— 以下物理指标保留为 <strong>待样机实测（PENDING_PROTOTYPE_TEST）</strong>：</div>
         <span class='warn-tag'>THERMAL_RISE_UNDER_LOAD</span><span class='warn-tag'>ANALOG_NOISE_FLOOR</span><span class='warn-tag'>HIGH_SPEED_EYE_AND_EMI</span><span class='warn-tag'>PHYSICAL_SOLDER_REWORK_CLEARANCE</span>
       </div>
@@ -131,9 +292,10 @@
 </div>
 
 <script>
-const DATA = {"viewBox": "-280.0 -110.0 3760.0 3420.0", "board": {"x": -120.0, "y": 50.0, "w": 3440.0, "h": 3100.0}, "outlinePolys": ["-20.0,3150.0 -120.0,3050.0 -120.0,150.0 -20.0,50.0 3220.0,50.0 3320.0,150.0 3320.0,3050.0 3220.0,3150.0 -20.0,3150.0"], "pourPolys": ["-10.0,3125.0 -95.0,3040.0 -95.0,160.0 -10.0,75.0 3210.0,75.0 3295.0,160.0 3295.0,3040.0 3210.0,3125.0 -10.0,3125.0"], "silkPolys": ["1150.0,2650.0 1150.0,550.0 2050.0,550.0 2050.0,2650.0 1150.0,2650.0"], "tracks": [{"layer": 1, "net": "3V3", "x1": 2870.3, "y1": 2570.0, "x2": 940.0, "y2": 2570.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 270.3, "y1": 2540.0, "x2": 940.0, "y2": 2540.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2870.3, "y1": 2400.0, "x2": 940.0, "y2": 2400.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 272.4, "y1": 2390.0, "x2": 936.0, "y2": 2390.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 936.0, "y1": 2390.0, "x2": 940.0, "y2": 2394.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 940.0, "y1": 2394.0, "x2": 940.0, "y2": 2400.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 1300.0, "y1": 2350.0, "x2": 940.0, "y2": 2350.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 1900.0, "y1": 850.0, "x2": 940.0, "y2": 850.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 150.0, "y1": 800.0, "x2": 940.0, "y2": 800.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2750.0, "y1": 800.0, "x2": 940.0, "y2": 800.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 172.4, "y1": 640.0, "x2": 940.0, "y2": 640.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2772.4, "y1": 640.0, "x2": 940.0, "y2": 640.0, "w": 14.0}, {"layer": 2, "net": "3V3", "x1": 940.0, "y1": 2570.0, "x2": 940.0, "y2": 2540.0, "w": 14.0}, {"layer": 2, "net": "3V3", "x1": 940.0, "y1": 2540.0, "x2": 940.0, "y2": 2400.0, "w": 14.0}, {"layer": 2, "net": "3V3", "x1": 940.0, "y1": 2400.0, "x2": 940.0, "y2": 2350.0, "w": 14.0}, {"layer": 2, "net": "3V3", "x1": 940.0, "y1": 2350.0, "x2": 940.0, "y2": 850.0, "w": 14.0}, {"layer": 2, "net": "3V3", "x1": 940.0, "y1": 850.0, "x2": 940.0, "y2": 800.0, "w": 14.0}, {"layer": 2, "net": "3V3", "x1": 940.0, "y1": 800.0, "x2": 940.0, "y2": 640.0, "w": 14.0}, {"layer": 1, "net": "BT_UART_RX_FROM_MCU_TX", "x1": 1899.9, "y1": 1450.0, "x2": 2260.0, "y2": 1450.0, "w": 8.0}, {"layer": 1, "net": "BT_UART_RX_FROM_MCU_TX", "x1": 3050.0, "y1": 800.0, "x2": 2260.0, "y2": 800.0, "w": 8.0}, {"layer": 2, "net": "BT_UART_RX_FROM_MCU_TX", "x1": 2260.0, "y1": 1450.0, "x2": 2260.0, "y2": 800.0, "w": 8.0}, {"layer": 1, "net": "BT_UART_TX_TO_MCU_RX", "x1": 1899.9, "y1": 1550.0, "x2": 2295.0, "y2": 1550.0, "w": 8.0}, {"layer": 1, "net": "BT_UART_TX_TO_MCU_RX", "x1": 2950.0, "y1": 800.0, "x2": 2295.0, "y2": 800.0, "w": 8.0}, {"layer": 2, "net": "BT_UART_TX_TO_MCU_RX", "x1": 2295.0, "y1": 1550.0, "x2": 2295.0, "y2": 800.0, "w": 8.0}, {"layer": 1, "net": "I2C1_SCL", "x1": 2929.7, "y1": 2400.0, "x2": 2330.0, "y2": 2400.0, "w": 8.0}, {"layer": 1, "net": "I2C1_SCL", "x1": 1899.9, "y1": 2250.0, "x2": 2330.0, "y2": 2250.0, "w": 8.0}, {"layer": 1, "net": "I2C1_SCL", "x1": 350.0, "y1": 800.0, "x2": 2330.0, "y2": 800.0, "w": 8.0}, {"layer": 2, "net": "I2C1_SCL", "x1": 2330.0, "y1": 2400.0, "x2": 2330.0, "y2": 2250.0, "w": 8.0}, {"layer": 2, "net": "I2C1_SCL", "x1": 2330.0, "y1": 2250.0, "x2": 2330.0, "y2": 800.0, "w": 8.0}, {"layer": 1, "net": "I2C1_SDA", "x1": 2929.7, "y1": 2570.0, "x2": 2365.0, "y2": 2570.0, "w": 8.0}, {"layer": 1, "net": "I2C1_SDA", "x1": 1899.9, "y1": 2350.0, "x2": 2365.0, "y2": 2350.0, "w": 8.0}, {"layer": 1, "net": "I2C1_SDA", "x1": 450.0, "y1": 800.0, "x2": 2365.0, "y2": 800.0, "w": 8.0}, {"layer": 2, "net": "I2C1_SDA", "x1": 2365.0, "y1": 2570.0, "x2": 2365.0, "y2": 2350.0, "w": 8.0}, {"layer": 2, "net": "I2C1_SDA", "x1": 2365.0, "y1": 2350.0, "x2": 2365.0, "y2": 800.0, "w": 8.0}, {"layer": 1, "net": "PWR_LED_A", "x1": 329.5, "y1": 2690.0, "x2": 905.0, "y2": 2690.0, "w": 8.0}, {"layer": 1, "net": "PWR_LED_A", "x1": 329.7, "y1": 2540.0, "x2": 905.0, "y2": 2540.0, "w": 8.0}, {"layer": 2, "net": "PWR_LED_A", "x1": 905.0, "y1": 2690.0, "x2": 905.0, "y2": 2540.0, "w": 8.0}, {"layer": 1, "net": "GND", "x1": 327.6, "y1": 2390.0, "x2": 327.6, "y2": 2440.0, "w": 12.0}, {"layer": 1, "net": "GND", "x1": 227.6, "y1": 640.0, "x2": 227.6, "y2": 690.0, "w": 12.0}, {"layer": 1, "net": "GND", "x1": 2827.6, "y1": 640.0, "x2": 2827.6, "y2": 690.0, "w": 12.0}, {"layer": 1, "net": "GND", "x1": 270.5, "y1": 2690.0, "x2": 270.5, "y2": 2740.0, "w": 12.0}], "vias": [{"net": "3V3", "x": 940.0, "y": 2570.0, "dia": 20.0, "drill": 12.0}, {"net": "3V3", "x": 940.0, "y": 2540.0, "dia": 20.0, "drill": 12.0}, {"net": "3V3", "x": 940.0, "y": 2400.0, "dia": 20.0, "drill": 12.0}, {"net": "3V3", "x": 940.0, "y": 2350.0, "dia": 20.0, "drill": 12.0}, {"net": "3V3", "x": 940.0, "y": 850.0, "dia": 20.0, "drill": 12.0}, {"net": "3V3", "x": 940.0, "y": 800.0, "dia": 20.0, "drill": 12.0}, {"net": "3V3", "x": 940.0, "y": 640.0, "dia": 20.0, "drill": 12.0}, {"net": "BT_UART_RX_FROM_MCU_TX", "x": 2260.0, "y": 1450.0, "dia": 20.0, "drill": 12.0}, {"net": "BT_UART_RX_FROM_MCU_TX", "x": 2260.0, "y": 800.0, "dia": 20.0, "drill": 12.0}, {"net": "BT_UART_TX_TO_MCU_RX", "x": 2295.0, "y": 1550.0, "dia": 20.0, "drill": 12.0}, {"net": "BT_UART_TX_TO_MCU_RX", "x": 2295.0, "y": 800.0, "dia": 20.0, "drill": 12.0}, {"net": "I2C1_SCL", "x": 2330.0, "y": 2400.0, "dia": 20.0, "drill": 12.0}, {"net": "I2C1_SCL", "x": 2330.0, "y": 2250.0, "dia": 20.0, "drill": 12.0}, {"net": "I2C1_SCL", "x": 2330.0, "y": 800.0, "dia": 20.0, "drill": 12.0}, {"net": "I2C1_SDA", "x": 2365.0, "y": 2570.0, "dia": 20.0, "drill": 12.0}, {"net": "I2C1_SDA", "x": 2365.0, "y": 2350.0, "dia": 20.0, "drill": 12.0}, {"net": "I2C1_SDA", "x": 2365.0, "y": 800.0, "dia": 20.0, "drill": 12.0}, {"net": "PWR_LED_A", "x": 905.0, "y": 2690.0, "dia": 20.0, "drill": 12.0}, {"net": "PWR_LED_A", "x": 905.0, "y": 2540.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 327.6, "y": 2440.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 227.6, "y": 690.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 2827.6, "y": 690.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 270.5, "y": 2740.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 453.0, "y": 2995.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 453.0, "y": 205.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 1027.0, "y": 2995.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 1027.0, "y": 205.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 1600.0, "y": 2995.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 1600.0, "y": 205.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 2173.0, "y": 2995.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 2173.0, "y": 205.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 2747.0, "y": 2995.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 2747.0, "y": 205.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": -45.0, "y": 2530.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 3245.0, "y": 2530.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": -45.0, "y": 1910.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 3245.0, "y": 1910.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": -45.0, "y": 1290.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 3245.0, "y": 1290.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": -45.0, "y": 670.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 3245.0, "y": 670.0, "dia": 20.0, "drill": 12.0}], "holes": [{"id": "a13b229a02ac50a0", "x": 60.0, "y": 2970.0, "drill": 126.0}, {"id": "cf8ccb62c52f6abc", "x": 3140.0, "y": 2970.0, "drill": 126.0}, {"id": "22cab37a87439f5d", "x": 60.0, "y": 230.0, "drill": 126.0}, {"id": "63e99063378530e7", "x": 3140.0, "y": 230.0, "drill": 126.0}], "components": [{"ref": "C_BULK", "device": "CL10A106KP8NNNC", "x": 300.0, "y": 2390.0, "pads": [{"pin": "2", "net": "GND", "x": 327.56, "y": 2390.0, "w": 31.496, "h": 35.433, "drill": 0.0, "layer": 1}, {"pin": "1", "net": "3V3", "x": 272.44, "y": 2390.0, "w": 31.496, "h": 35.433, "drill": 0.0, "layer": 1}]}, {"ref": "C_DEC1", "device": "CL10B104KB8NNNC", "x": 200.0, "y": 640.0, "pads": [{"pin": "2", "net": "GND", "x": 227.56, "y": 640.0, "w": 31.496, "h": 35.433, "drill": 0.0, "layer": 1}, {"pin": "1", "net": "3V3", "x": 172.44, "y": 640.0, "w": 31.496, "h": 35.433, "drill": 0.0, "layer": 1}]}, {"ref": "C_DEC2", "device": "CL10B104KB8NNNC", "x": 2800.0, "y": 640.0, "pads": [{"pin": "2", "net": "GND", "x": 2827.56, "y": 640.0, "w": 31.496, "h": 35.433, "drill": 0.0, "layer": 1}, {"pin": "1", "net": "3V3", "x": 2772.44, "y": 640.0, "w": 31.496, "h": 35.433, "drill": 0.0, "layer": 1}]}, {"ref": "D_PWR", "device": "KT-0603G", "x": 300.0, "y": 2690.0, "pads": [{"pin": "2", "net": "PWR_LED_A", "x": 329.488, "y": 2689.99, "w": 31.496, "h": 31.496, "drill": 0.0, "layer": 1}, {"pin": "1", "net": "GND", "x": 270.512, "y": 2690.01, "w": 31.496, "h": 31.496, "drill": 0.0, "layer": 1}]}, {"ref": "H_LEFT", "device": "PZ254-1-20-Z-8.5", "x": 1299.984, "y": 1599.96, "pads": [{"pin": "1", "net": "", "x": 1299.984, "y": 649.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "2", "net": "", "x": 1299.984, "y": 749.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "3", "net": "", "x": 1299.984, "y": 849.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "4", "net": "", "x": 1299.984, "y": 949.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "5", "net": "", "x": 1299.984, "y": 1049.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "6", "net": "", "x": 1299.984, "y": 1149.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "7", "net": "", "x": 1299.984, "y": 1249.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "8", "net": "", "x": 1299.984, "y": 1349.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "9", "net": "", "x": 1299.984, "y": 1449.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "10", "net": "", "x": 1299.984, "y": 1549.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "11", "net": "", "x": 1299.984, "y": 1649.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "12", "net": "", "x": 1299.984, "y": 1749.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "13", "net": "", "x": 1299.984, "y": 1849.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "14", "net": "", "x": 1299.984, "y": 1949.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "15", "net": "", "x": 1299.984, "y": 2049.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "16", "net": "", "x": 1299.984, "y": 2149.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "17", "net": "", "x": 1299.984, "y": 2249.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "18", "net": "3V3", "x": 1299.984, "y": 2349.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "19", "net": "GND", "x": 1299.984, "y": 2449.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "20", "net": "GND", "x": 1299.984, "y": 2549.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}]}, {"ref": "H_RIGHT", "device": "PZ254-1-20-Z-8.5", "x": 1899.95, "y": 1599.96, "pads": [{"pin": "1", "net": "", "x": 1899.95, "y": 649.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "2", "net": "GND", "x": 1899.95, "y": 749.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "3", "net": "3V3", "x": 1899.95, "y": 849.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "4", "net": "", "x": 1899.95, "y": 949.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "5", "net": "", "x": 1899.95, "y": 1049.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "6", "net": "", "x": 1899.95, "y": 1149.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "7", "net": "", "x": 1899.95, "y": 1249.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "8", "net": "", "x": 1899.95, "y": 1349.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "9", "net": "BT_UART_RX_FROM_MCU_TX", "x": 1899.95, "y": 1449.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "10", "net": "BT_UART_TX_TO_MCU_RX", "x": 1899.95, "y": 1549.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "11", "net": "", "x": 1899.95, "y": 1649.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "12", "net": "", "x": 1899.95, "y": 1749.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "13", "net": "", "x": 1899.95, "y": 1849.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "14", "net": "", "x": 1899.95, "y": 1949.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "15", "net": "", "x": 1899.95, "y": 2049.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "16", "net": "", "x": 1899.95, "y": 2149.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "17", "net": "I2C1_SCL", "x": 1899.95, "y": 2249.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "18", "net": "I2C1_SDA", "x": 1899.95, "y": 2349.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "19", "net": "", "x": 1899.95, "y": 2449.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "20", "net": "", "x": 1899.95, "y": 2549.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}]}, {"ref": "J_OLED", "device": "PZ254V-11-04P", "x": 300.0, "y": 800.0, "pads": [{"pin": "1", "net": "3V3", "x": 150.0, "y": 800.0, "w": 66.929, "h": 66.929, "drill": 43.308, "layer": 12}, {"pin": "2", "net": "GND", "x": 250.0, "y": 800.0, "w": 66.929, "h": 66.929, "drill": 43.308, "layer": 12}, {"pin": "3", "net": "I2C1_SCL", "x": 350.0, "y": 800.0, "w": 66.929, "h": 66.929, "drill": 43.308, "layer": 12}, {"pin": "4", "net": "I2C1_SDA", "x": 450.0, "y": 800.0, "w": 66.929, "h": 66.929, "drill": 43.308, "layer": 12}]}, {"ref": "J_UART", "device": "PZ254V-11-04P", "x": 2900.0, "y": 800.0, "pads": [{"pin": "1", "net": "3V3", "x": 2750.0, "y": 800.0, "w": 66.929, "h": 66.929, "drill": 43.308, "layer": 12}, {"pin": "2", "net": "GND", "x": 2850.0, "y": 800.0, "w": 66.929, "h": 66.929, "drill": 43.308, "layer": 12}, {"pin": "3", "net": "BT_UART_TX_TO_MCU_RX", "x": 2950.0, "y": 800.0, "w": 66.929, "h": 66.929, "drill": 43.308, "layer": 12}, {"pin": "4", "net": "BT_UART_RX_FROM_MCU_TX", "x": 3050.0, "y": 800.0, "w": 66.929, "h": 66.929, "drill": 43.308, "layer": 12}]}, {"ref": "R_LED", "device": "0603WAF1001T5E", "x": 300.0, "y": 2540.0, "pads": [{"pin": "2", "net": "PWR_LED_A", "x": 329.66, "y": 2540.0, "w": 31.751, "h": 34.016, "drill": 0.0, "layer": 1}, {"pin": "1", "net": "3V3", "x": 270.34, "y": 2540.0, "w": 31.751, "h": 34.016, "drill": 0.0, "layer": 1}]}, {"ref": "R_SCL", "device": "0603WAF1002T5E", "x": 2900.0, "y": 2400.0, "pads": [{"pin": "2", "net": "I2C1_SCL", "x": 2929.66, "y": 2400.0, "w": 31.751, "h": 34.016, "drill": 0.0, "layer": 1}, {"pin": "1", "net": "3V3", "x": 2870.34, "y": 2400.0, "w": 31.751, "h": 34.016, "drill": 0.0, "layer": 1}]}, {"ref": "R_SDA", "device": "0603WAF1002T5E", "x": 2900.0, "y": 2570.0, "pads": [{"pin": "2", "net": "I2C1_SDA", "x": 2929.66, "y": 2570.0, "w": 31.751, "h": 34.016, "drill": 0.0, "layer": 1}, {"pin": "1", "net": "3V3", "x": 2870.34, "y": 2570.0, "w": 31.751, "h": 34.016, "drill": 0.0, "layer": 1}]}], "silks": [{"text": "C_BULK", "x": 240.279, "y": 2352.04, "fs": 45.0, "layer": 3}, {"text": "C_DEC1", "x": 140.279, "y": 602.04, "fs": 45.0, "layer": 3}, {"text": "C_DEC2", "x": 2740.279, "y": 602.04, "fs": 45.0, "layer": 3}, {"text": "D_PWR", "x": 238.401, "y": 2652.26, "fs": 45.0, "layer": 3}, {"text": "H_LEFT", "x": 1359.196, "y": 585.12, "fs": 45.0, "layer": 3}, {"text": "H_RIGHT", "x": 1959.162, "y": 585.12, "fs": 45.0, "layer": 3}, {"text": "J_OLED", "x": 95.0, "y": 740.0, "fs": 45.0, "layer": 3}, {"text": "J_UART", "x": 2695.0, "y": 740.0, "fs": 45.0, "layer": 3}, {"text": "R_LED", "x": 242.469, "y": 2505.99, "fs": 45.0, "layer": 3}, {"text": "R_SCL", "x": 2842.469, "y": 2365.99, "fs": 45.0, "layer": 3}, {"text": "R_SDA", "x": 2842.469, "y": 2535.99, "fs": 45.0, "layer": 3}, {"text": "USB SIDE (NORTH) - DO NOT REVERSE", "x": 1160.0, "y": 475.0, "fs": 45.0, "layer": 3}, {"text": "DUPONTZERO CASE02_FAULT_INJECTION 2L V1.0", "x": 260.0, "y": 3095.0, "fs": 46.0, "layer": 3}, {"text": "3V3 LOGIC / REV 1.0", "x": 2400.0, "y": 3095.0, "fs": 42.0, "layer": 3}, {"text": "+A", "x": 374.5, "y": 2708.0, "fs": 38.0, "layer": 3}, {"text": "VBAT", "x": 1048.8, "y": 667.0, "fs": 35.0, "layer": 3}, {"text": "C13", "x": 1069.1, "y": 767.0, "fs": 35.0, "layer": 3}, {"text": "C14", "x": 1069.1, "y": 867.0, "fs": 35.0, "layer": 3}, {"text": "C15", "x": 1069.1, "y": 967.0, "fs": 35.0, "layer": 3}, {"text": "A0", "x": 1089.4, "y": 1067.0, "fs": 35.0, "layer": 3}, {"text": "A1", "x": 1089.4, "y": 1167.0, "fs": 35.0, "layer": 3}, {"text": "A2", "x": 1089.4, "y": 1267.0, "fs": 35.0, "layer": 3}, {"text": "A3", "x": 1089.4, "y": 1367.0, "fs": 35.0, "layer": 3}, {"text": "A4", "x": 1089.4, "y": 1467.0, "fs": 35.0, "layer": 3}, {"text": "A5", "x": 1089.4, "y": 1567.0, "fs": 35.0, "layer": 3}, {"text": "A6", "x": 1089.4, "y": 1667.0, "fs": 35.0, "layer": 3}, {"text": "A7", "x": 1089.4, "y": 1767.0, "fs": 35.0, "layer": 3}, {"text": "B0", "x": 1089.4, "y": 1867.0, "fs": 35.0, "layer": 3}, {"text": "B1", "x": 1089.4, "y": 1967.0, "fs": 35.0, "layer": 3}, {"text": "B10", "x": 1069.1, "y": 2067.0, "fs": 35.0, "layer": 3}, {"text": "B11", "x": 1069.1, "y": 2167.0, "fs": 35.0, "layer": 3}, {"text": "RST", "x": 1069.1, "y": 2267.0, "fs": 35.0, "layer": 3}, {"text": "3V3", "x": 1069.1, "y": 2367.0, "fs": 35.0, "layer": 3}, {"text": "GND", "x": 1069.1, "y": 2467.0, "fs": 35.0, "layer": 3}, {"text": "GND", "x": 1069.1, "y": 2567.0, "fs": 35.0, "layer": 3}, {"text": "5V", "x": 2070.0, "y": 667.0, "fs": 35.0, "layer": 3}, {"text": "GND", "x": 2070.0, "y": 767.0, "fs": 35.0, "layer": 3}, {"text": "3V3", "x": 2070.0, "y": 867.0, "fs": 35.0, "layer": 3}, {"text": "B12", "x": 2070.0, "y": 967.0, "fs": 35.0, "layer": 3}, {"text": "B13", "x": 2070.0, "y": 1067.0, "fs": 35.0, "layer": 3}, {"text": "B14", "x": 2070.0, "y": 1167.0, "fs": 35.0, "layer": 3}, {"text": "B15", "x": 2070.0, "y": 1267.0, "fs": 35.0, "layer": 3}, {"text": "A8", "x": 2070.0, "y": 1367.0, "fs": 35.0, "layer": 3}, {"text": "A9", "x": 2070.0, "y": 1467.0, "fs": 35.0, "layer": 3}, {"text": "A10", "x": 2070.0, "y": 1567.0, "fs": 35.0, "layer": 3}, {"text": "A11", "x": 2070.0, "y": 1667.0, "fs": 35.0, "layer": 3}, {"text": "A12", "x": 2070.0, "y": 1767.0, "fs": 35.0, "layer": 3}, {"text": "A15", "x": 2070.0, "y": 1867.0, "fs": 35.0, "layer": 3}, {"text": "B3", "x": 2070.0, "y": 1967.0, "fs": 35.0, "layer": 3}, {"text": "B4", "x": 2070.0, "y": 2067.0, "fs": 35.0, "layer": 3}, {"text": "B5", "x": 2070.0, "y": 2167.0, "fs": 35.0, "layer": 3}, {"text": "B6", "x": 2070.0, "y": 2267.0, "fs": 35.0, "layer": 3}, {"text": "B7", "x": 2070.0, "y": 2367.0, "fs": 35.0, "layer": 3}, {"text": "B8", "x": 2070.0, "y": 2467.0, "fs": 35.0, "layer": 3}, {"text": "B9", "x": 2070.0, "y": 2567.0, "fs": 35.0, "layer": 3}, {"text": "3V3", "x": 118.7, "y": 905.0, "fs": 36.0, "layer": 3}, {"text": "GND", "x": 218.7, "y": 905.0, "fs": 36.0, "layer": 3}, {"text": "SCL", "x": 318.7, "y": 905.0, "fs": 36.0, "layer": 3}, {"text": "SDA", "x": 418.7, "y": 905.0, "fs": 36.0, "layer": 3}, {"text": "3V3", "x": 2718.7, "y": 905.0, "fs": 36.0, "layer": 3}, {"text": "GND", "x": 2818.7, "y": 905.0, "fs": 36.0, "layer": 3}, {"text": "TXD", "x": 2918.7, "y": 905.0, "fs": 36.0, "layer": 3}, {"text": "RXD", "x": 3018.7, "y": 905.0, "fs": 36.0, "layer": 3}, {"text": "PIN1", "x": 1034.0, "y": 575.0, "fs": 40.0, "layer": 3}], "pours": [{"id": "39a7c29cc5d1c192", "net": "GND", "layer": 2, "name": "", "path": [[-10, 75, "L", -95, 160, -95, 3040, -10, 3125, 3210, 3125, 3295, 3040, 3295, 160, 3210, 75, -10, 75]]}, {"id": "fcbf66b8e231ca06", "net": "GND", "layer": 1, "name": "", "path": [[-10, 75, "L", -95, 160, -95, 3040, -10, 3125, 3210, 3125, 3295, 3040, 3295, 160, 3210, 75, -10, 75]]}]};
-const svg = document.getElementById("pcb");
-const tip = document.getElementById("tip");
+const DATA = {"viewBox": "-260.1 -90.0 3760.2 3420.0", "board": {"x": 370.0, "y": 130.0, "w": 2500.0, "h": 2980.0}, "oldRect": {"x": -100.1, "y": 70.0, "w": 3440.2, "h": 3100.0}, "layers": [{"id": 1, "label": "L1 顶层", "color": "#ef4444"}, {"id": 2, "label": "L2 底层", "color": "#3b82f6"}], "outlinePolys": ["470.0,3110.0 370.0,3010.0 370.0,230.0 470.0,130.0 2770.0,130.0 2870.0,230.0 2870.0,3010.0 2770.0,3110.0 470.0,3110.0"], "poursSvg": [{"layer": 2, "net": "GND", "pts": "470.0,3085.0 395.0,3010.0 395.0,230.0 470.0,155.0 2770.0,155.0 2845.0,230.0 2845.0,3010.0 2770.0,3085.0 470.0,3085.0"}, {"layer": 1, "net": "GND", "pts": "470.0,3085.0 395.0,3010.0 395.0,230.0 470.0,155.0 2770.0,155.0 2845.0,230.0 2845.0,3010.0 2770.0,3085.0 470.0,3085.0"}], "silkPolys": ["1150.0,2690.0 1150.0,590.0 2050.0,590.0 2050.0,2690.0 1150.0,2690.0"], "tracks": [{"layer": 1, "net": "PWR_LED_A", "x1": 709.5, "y1": 2660.0, "x2": 709.7, "y2": 2520.0, "w": 8.0}, {"layer": 1, "net": "3V3", "x1": 2452.3, "y1": 2662.0, "x2": 2434.3, "y2": 2680.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2434.3, "y1": 2680.0, "x2": 927.0, "y2": 2680.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 650.3, "y1": 2520.0, "x2": 650.3, "y2": 2486.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 650.3, "y1": 2486.0, "x2": 668.3, "y2": 2468.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 668.3, "y1": 2468.0, "x2": 909.0, "y2": 2468.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 909.0, "y1": 2468.0, "x2": 927.0, "y2": 2486.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 927.0, "y1": 2486.0, "x2": 927.0, "y2": 2520.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2530.3, "y1": 2430.0, "x2": 2470.3, "y2": 2430.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2452.3, "y1": 2448.0, "x2": 2452.3, "y2": 2598.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2452.3, "y1": 2598.0, "x2": 2452.3, "y2": 2662.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2452.3, "y1": 2662.0, "x2": 2452.3, "y2": 2712.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2452.3, "y1": 2712.0, "x2": 2434.3, "y2": 2730.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2434.3, "y1": 2730.0, "x2": 927.0, "y2": 2730.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 1300.0, "y1": 2390.0, "x2": 927.0, "y2": 2390.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 652.4, "y1": 2380.0, "x2": 652.4, "y2": 2346.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 652.4, "y1": 2346.0, "x2": 670.4, "y2": 2328.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 670.4, "y1": 2328.0, "x2": 927.0, "y2": 2328.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 927.0, "y1": 2328.0, "x2": 927.0, "y2": 2340.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2472.4, "y1": 1260.0, "x2": 2454.4, "y2": 1278.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2454.4, "y1": 1278.0, "x2": 2454.4, "y2": 2445.9, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2454.4, "y1": 2445.9, "x2": 2454.4, "y2": 2595.9, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2454.4, "y1": 2595.9, "x2": 2454.4, "y2": 2927.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2470.3, "y1": 2580.0, "x2": 2454.4, "y2": 2595.9, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2454.4, "y1": 2595.9, "x2": 2452.3, "y2": 2598.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2470.3, "y1": 2430.0, "x2": 2454.4, "y2": 2445.9, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2454.4, "y1": 2445.9, "x2": 2452.3, "y2": 2448.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2454.4, "y1": 2927.0, "x2": 2436.4, "y2": 2945.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2560.0, "y1": 1110.0, "x2": 2500.0, "y2": 1110.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2500.0, "y1": 1110.0, "x2": 2482.0, "y2": 1128.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2482.0, "y1": 1128.0, "x2": 2482.0, "y2": 1260.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2482.0, "y1": 2580.0, "x2": 2482.0, "y2": 2927.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2532.4, "y1": 1260.0, "x2": 2482.0, "y2": 1260.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2482.0, "y1": 1260.0, "x2": 2472.4, "y2": 1260.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2530.3, "y1": 2580.0, "x2": 2482.0, "y2": 2580.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2482.0, "y1": 2580.0, "x2": 2470.3, "y2": 2580.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2482.0, "y1": 1260.0, "x2": 2482.0, "y2": 2580.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2482.0, "y1": 2927.0, "x2": 2464.0, "y2": 2945.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2464.0, "y1": 2945.0, "x2": 2436.4, "y2": 2945.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 2436.4, "y1": 2945.0, "x2": 927.0, "y2": 2945.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 1900.0, "y1": 890.0, "x2": 1840.0, "y2": 890.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 1840.0, "y1": 890.0, "x2": 1822.0, "y2": 872.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 1822.0, "y1": 872.0, "x2": 1822.0, "y2": 608.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 1822.0, "y1": 608.0, "x2": 1804.0, "y2": 590.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 1804.0, "y1": 590.0, "x2": 927.0, "y2": 590.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 680.0, "y1": 810.0, "x2": 927.0, "y2": 810.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 652.4, "y1": 685.0, "x2": 652.4, "y2": 651.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 652.4, "y1": 651.0, "x2": 670.4, "y2": 633.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 670.4, "y1": 633.0, "x2": 909.0, "y2": 633.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 909.0, "y1": 633.0, "x2": 927.0, "y2": 651.0, "w": 14.0}, {"layer": 1, "net": "3V3", "x1": 927.0, "y1": 651.0, "x2": 927.0, "y2": 685.0, "w": 14.0}, {"layer": 2, "net": "3V3", "x1": 927.0, "y1": 2945.0, "x2": 927.0, "y2": 2730.0, "w": 14.0}, {"layer": 2, "net": "3V3", "x1": 927.0, "y1": 2730.0, "x2": 927.0, "y2": 2680.0, "w": 14.0}, {"layer": 2, "net": "3V3", "x1": 927.0, "y1": 2680.0, "x2": 927.0, "y2": 2520.0, "w": 14.0}, {"layer": 2, "net": "3V3", "x1": 927.0, "y1": 2520.0, "x2": 927.0, "y2": 2390.0, "w": 14.0}, {"layer": 2, "net": "3V3", "x1": 927.0, "y1": 2390.0, "x2": 927.0, "y2": 2340.0, "w": 14.0}, {"layer": 2, "net": "3V3", "x1": 927.0, "y1": 2340.0, "x2": 927.0, "y2": 810.0, "w": 14.0}, {"layer": 2, "net": "3V3", "x1": 927.0, "y1": 810.0, "x2": 927.0, "y2": 685.0, "w": 14.0}, {"layer": 2, "net": "3V3", "x1": 927.0, "y1": 685.0, "x2": 927.0, "y2": 590.0, "w": 14.0}, {"layer": 1, "net": "BT_UART_RX_FROM_MCU_TX", "x1": 1899.9, "y1": 1490.0, "x2": 2313.0, "y2": 1490.0, "w": 8.0}, {"layer": 1, "net": "BT_UART_RX_FROM_MCU_TX", "x1": 2560.0, "y1": 810.0, "x2": 2313.0, "y2": 810.0, "w": 8.0}, {"layer": 2, "net": "BT_UART_RX_FROM_MCU_TX", "x1": 2313.0, "y1": 1490.0, "x2": 2313.0, "y2": 810.0, "w": 8.0}, {"layer": 1, "net": "BT_UART_TX_TO_MCU_RX", "x1": 1899.9, "y1": 1590.0, "x2": 2351.0, "y2": 1590.0, "w": 8.0}, {"layer": 1, "net": "BT_UART_TX_TO_MCU_RX", "x1": 2560.0, "y1": 910.0, "x2": 2351.0, "y2": 910.0, "w": 8.0}, {"layer": 2, "net": "BT_UART_TX_TO_MCU_RX", "x1": 2351.0, "y1": 1590.0, "x2": 2351.0, "y2": 910.0, "w": 8.0}, {"layer": 1, "net": "I2C1_SCL", "x1": 2589.7, "y1": 2430.0, "x2": 2647.7, "y2": 2430.0, "w": 8.0}, {"layer": 2, "net": "I2C1_SCL", "x1": 2647.7, "y1": 2430.0, "x2": 2647.7, "y2": 2612.0, "w": 8.0}, {"layer": 2, "net": "I2C1_SCL", "x1": 2647.7, "y1": 2612.0, "x2": 2629.7, "y2": 2630.0, "w": 8.0}, {"layer": 2, "net": "I2C1_SCL", "x1": 2629.7, "y1": 2630.0, "x2": 2389.0, "y2": 2630.0, "w": 8.0}, {"layer": 1, "net": "I2C1_SCL", "x1": 1899.9, "y1": 2290.0, "x2": 2389.0, "y2": 2290.0, "w": 8.0}, {"layer": 1, "net": "I2C1_SCL", "x1": 680.0, "y1": 1010.0, "x2": 747.5, "y2": 1010.0, "w": 8.0}, {"layer": 1, "net": "I2C1_SCL", "x1": 747.5, "y1": 1010.0, "x2": 758.0, "y2": 1020.5, "w": 8.0}, {"layer": 1, "net": "I2C1_SCL", "x1": 758.0, "y1": 1020.5, "x2": 758.0, "y2": 1029.5, "w": 8.0}, {"layer": 1, "net": "I2C1_SCL", "x1": 758.0, "y1": 1029.5, "x2": 768.5, "y2": 1040.0, "w": 8.0}, {"layer": 1, "net": "I2C1_SCL", "x1": 768.5, "y1": 1040.0, "x2": 2389.0, "y2": 1040.0, "w": 8.0}, {"layer": 2, "net": "I2C1_SCL", "x1": 2389.0, "y1": 2630.0, "x2": 2389.0, "y2": 2290.0, "w": 8.0}, {"layer": 2, "net": "I2C1_SCL", "x1": 2389.0, "y1": 2290.0, "x2": 2389.0, "y2": 1040.0, "w": 8.0}, {"layer": 1, "net": "I2C1_SDA", "x1": 2589.7, "y1": 2580.0, "x2": 2589.7, "y2": 2522.0, "w": 8.0}, {"layer": 2, "net": "I2C1_SDA", "x1": 2589.7, "y1": 2522.0, "x2": 2589.7, "y2": 2562.0, "w": 8.0}, {"layer": 2, "net": "I2C1_SDA", "x1": 2589.7, "y1": 2562.0, "x2": 2571.7, "y2": 2580.0, "w": 8.0}, {"layer": 2, "net": "I2C1_SDA", "x1": 2571.7, "y1": 2580.0, "x2": 2427.0, "y2": 2580.0, "w": 8.0}, {"layer": 1, "net": "I2C1_SDA", "x1": 1899.9, "y1": 2390.0, "x2": 2427.0, "y2": 2390.0, "w": 8.0}, {"layer": 1, "net": "I2C1_SDA", "x1": 680.0, "y1": 1110.0, "x2": 747.5, "y2": 1110.0, "w": 8.0}, {"layer": 1, "net": "I2C1_SDA", "x1": 747.5, "y1": 1110.0, "x2": 758.0, "y2": 1120.5, "w": 8.0}, {"layer": 1, "net": "I2C1_SDA", "x1": 758.0, "y1": 1120.5, "x2": 758.0, "y2": 1129.5, "w": 8.0}, {"layer": 1, "net": "I2C1_SDA", "x1": 758.0, "y1": 1129.5, "x2": 768.5, "y2": 1140.0, "w": 8.0}, {"layer": 1, "net": "I2C1_SDA", "x1": 768.5, "y1": 1140.0, "x2": 2427.0, "y2": 1140.0, "w": 8.0}, {"layer": 2, "net": "I2C1_SDA", "x1": 2427.0, "y1": 2580.0, "x2": 2427.0, "y2": 2390.0, "w": 8.0}, {"layer": 2, "net": "I2C1_SDA", "x1": 2427.0, "y1": 2390.0, "x2": 2427.0, "y2": 1140.0, "w": 8.0}, {"layer": 1, "net": "GND", "x1": 707.6, "y1": 2380.0, "x2": 707.6, "y2": 2432.0, "w": 12.0}, {"layer": 1, "net": "GND", "x1": 707.6, "y1": 685.0, "x2": 707.6, "y2": 737.0, "w": 12.0}, {"layer": 1, "net": "GND", "x1": 2587.6, "y1": 1260.0, "x2": 2587.6, "y2": 1312.0, "w": 12.0}, {"layer": 1, "net": "GND", "x1": 650.5, "y1": 2660.0, "x2": 650.5, "y2": 2712.0, "w": 12.0}], "vias": [{"net": "3V3", "x": 927.0, "y": 2680.0, "dia": 20.0, "drill": 12.0}, {"net": "3V3", "x": 927.0, "y": 2520.0, "dia": 20.0, "drill": 12.0}, {"net": "3V3", "x": 927.0, "y": 2730.0, "dia": 20.0, "drill": 12.0}, {"net": "3V3", "x": 927.0, "y": 2390.0, "dia": 20.0, "drill": 12.0}, {"net": "3V3", "x": 927.0, "y": 2340.0, "dia": 20.0, "drill": 12.0}, {"net": "3V3", "x": 927.0, "y": 2945.0, "dia": 20.0, "drill": 12.0}, {"net": "3V3", "x": 927.0, "y": 590.0, "dia": 20.0, "drill": 12.0}, {"net": "3V3", "x": 927.0, "y": 810.0, "dia": 20.0, "drill": 12.0}, {"net": "3V3", "x": 927.0, "y": 685.0, "dia": 20.0, "drill": 12.0}, {"net": "BT_UART_RX_FROM_MCU_TX", "x": 2313.0, "y": 1490.0, "dia": 20.0, "drill": 12.0}, {"net": "BT_UART_RX_FROM_MCU_TX", "x": 2313.0, "y": 810.0, "dia": 20.0, "drill": 12.0}, {"net": "BT_UART_TX_TO_MCU_RX", "x": 2351.0, "y": 1590.0, "dia": 20.0, "drill": 12.0}, {"net": "BT_UART_TX_TO_MCU_RX", "x": 2351.0, "y": 910.0, "dia": 20.0, "drill": 12.0}, {"net": "I2C1_SCL", "x": 2647.7, "y": 2430.0, "dia": 20.0, "drill": 12.0}, {"net": "I2C1_SCL", "x": 2389.0, "y": 2290.0, "dia": 20.0, "drill": 12.0}, {"net": "I2C1_SCL", "x": 2389.0, "y": 1040.0, "dia": 20.0, "drill": 12.0}, {"net": "I2C1_SDA", "x": 2589.7, "y": 2522.0, "dia": 20.0, "drill": 12.0}, {"net": "I2C1_SDA", "x": 2427.0, "y": 2390.0, "dia": 20.0, "drill": 12.0}, {"net": "I2C1_SDA", "x": 2427.0, "y": 1140.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 707.6, "y": 2432.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 707.6, "y": 737.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 2587.6, "y": 1312.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 650.5, "y": 2712.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 787.0, "y": 2975.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 787.0, "y": 265.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 1203.0, "y": 265.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 1620.0, "y": 265.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 2037.0, "y": 265.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 2453.0, "y": 265.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 440.0, "y": 2514.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 2800.0, "y": 2514.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 440.0, "y": 1918.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 2800.0, "y": 1918.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 440.0, "y": 1322.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 2800.0, "y": 1322.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 440.0, "y": 726.0, "dia": 20.0, "drill": 12.0}, {"net": "GND", "x": 2800.0, "y": 726.0, "dia": 20.0, "drill": 12.0}], "holes": [{"id": "d9b9fa0aa8688e52", "x": 545.0, "y": 2935.0, "drill": 126.0}, {"id": "ef8063d71937804b", "x": 2695.0, "y": 2935.0, "drill": 126.0}, {"id": "fd8abc8f70a64c9f", "x": 545.0, "y": 305.0, "drill": 126.0}, {"id": "7de40621367044ec", "x": 2695.0, "y": 305.0, "drill": 126.0}], "components": [{"ref": "C_BULK", "device": "CL10A106KP8NNNC", "x": 680.0, "y": 2380.0, "pads": [{"pin": "2", "net": "GND", "x": 707.56, "y": 2380.0, "w": 31.496, "h": 35.433, "drill": 0.0, "layer": 1}, {"pin": "1", "net": "3V3", "x": 652.44, "y": 2380.0, "w": 31.496, "h": 35.433, "drill": 0.0, "layer": 1}]}, {"ref": "C_DEC1", "device": "CL10B104KB8NNNC", "x": 680.0, "y": 685.0, "pads": [{"pin": "2", "net": "GND", "x": 707.56, "y": 685.0, "w": 31.496, "h": 35.433, "drill": 0.0, "layer": 1}, {"pin": "1", "net": "3V3", "x": 652.44, "y": 685.0, "w": 31.496, "h": 35.433, "drill": 0.0, "layer": 1}]}, {"ref": "C_DEC2", "device": "CL10B104KB8NNNC", "x": 2560.0, "y": 1260.0, "pads": [{"pin": "2", "net": "GND", "x": 2587.56, "y": 1260.0, "w": 31.496, "h": 35.433, "drill": 0.0, "layer": 1}, {"pin": "1", "net": "3V3", "x": 2532.44, "y": 1260.0, "w": 31.496, "h": 35.433, "drill": 0.0, "layer": 1}]}, {"ref": "D_PWR", "device": "KT-0603G", "x": 680.0, "y": 2660.0, "pads": [{"pin": "2", "net": "PWR_LED_A", "x": 709.488, "y": 2659.99, "w": 31.496, "h": 31.496, "drill": 0.0, "layer": 1}, {"pin": "1", "net": "GND", "x": 650.512, "y": 2660.01, "w": 31.496, "h": 31.496, "drill": 0.0, "layer": 1}]}, {"ref": "H_LEFT", "device": "PZ254-1-20-Z-8.5", "x": 1299.984, "y": 1639.96, "pads": [{"pin": "1", "net": "", "x": 1299.984, "y": 689.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "2", "net": "", "x": 1299.984, "y": 789.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "3", "net": "", "x": 1299.984, "y": 889.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "4", "net": "", "x": 1299.984, "y": 989.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "5", "net": "", "x": 1299.984, "y": 1089.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "6", "net": "", "x": 1299.984, "y": 1189.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "7", "net": "", "x": 1299.984, "y": 1289.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "8", "net": "", "x": 1299.984, "y": 1389.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "9", "net": "", "x": 1299.984, "y": 1489.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "10", "net": "", "x": 1299.984, "y": 1589.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "11", "net": "", "x": 1299.984, "y": 1689.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "12", "net": "", "x": 1299.984, "y": 1789.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "13", "net": "", "x": 1299.984, "y": 1889.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "14", "net": "", "x": 1299.984, "y": 1989.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "15", "net": "", "x": 1299.984, "y": 2089.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "16", "net": "", "x": 1299.984, "y": 2189.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "17", "net": "", "x": 1299.984, "y": 2289.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "18", "net": "3V3", "x": 1299.984, "y": 2389.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "19", "net": "GND", "x": 1299.984, "y": 2489.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "20", "net": "GND", "x": 1299.984, "y": 2589.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}]}, {"ref": "H_RIGHT", "device": "PZ254-1-20-Z-8.5", "x": 1899.95, "y": 1639.96, "pads": [{"pin": "1", "net": "", "x": 1899.95, "y": 689.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "2", "net": "GND", "x": 1899.95, "y": 789.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "3", "net": "3V3", "x": 1899.95, "y": 889.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "4", "net": "", "x": 1899.95, "y": 989.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "5", "net": "", "x": 1899.95, "y": 1089.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "6", "net": "", "x": 1899.95, "y": 1189.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "7", "net": "", "x": 1899.95, "y": 1289.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "8", "net": "", "x": 1899.95, "y": 1389.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "9", "net": "BT_UART_RX_FROM_MCU_TX", "x": 1899.95, "y": 1489.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "10", "net": "BT_UART_TX_TO_MCU_RX", "x": 1899.95, "y": 1589.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "11", "net": "", "x": 1899.95, "y": 1689.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "12", "net": "", "x": 1899.95, "y": 1789.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "13", "net": "", "x": 1899.95, "y": 1889.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "14", "net": "", "x": 1899.95, "y": 1989.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "15", "net": "", "x": 1899.95, "y": 2089.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "16", "net": "", "x": 1899.95, "y": 2189.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "17", "net": "I2C1_SCL", "x": 1899.95, "y": 2289.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "18", "net": "I2C1_SDA", "x": 1899.95, "y": 2389.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "19", "net": "", "x": 1899.95, "y": 2489.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}, {"pin": "20", "net": "", "x": 1899.95, "y": 2589.96, "w": 70.866, "h": 70.866, "drill": 47.244, "layer": 12}]}, {"ref": "J_OLED", "device": "PZ254V-11-04P", "x": 680.0, "y": 960.0, "pads": [{"pin": "1", "net": "3V3", "x": 680.0, "y": 810.0, "w": 66.929, "h": 66.929, "drill": 43.308, "layer": 12}, {"pin": "2", "net": "GND", "x": 680.0, "y": 910.0, "w": 66.929, "h": 66.929, "drill": 43.308, "layer": 12}, {"pin": "3", "net": "I2C1_SCL", "x": 680.0, "y": 1010.0, "w": 66.929, "h": 66.929, "drill": 43.308, "layer": 12}, {"pin": "4", "net": "I2C1_SDA", "x": 680.0, "y": 1110.0, "w": 66.929, "h": 66.929, "drill": 43.308, "layer": 12}]}, {"ref": "J_UART", "device": "PZ254V-11-04P", "x": 2560.0, "y": 960.0, "pads": [{"pin": "1", "net": "3V3", "x": 2560.0, "y": 1110.0, "w": 66.929, "h": 66.929, "drill": 43.308, "layer": 12}, {"pin": "2", "net": "GND", "x": 2560.0, "y": 1010.0, "w": 66.929, "h": 66.929, "drill": 43.308, "layer": 12}, {"pin": "3", "net": "BT_UART_TX_TO_MCU_RX", "x": 2560.0, "y": 910.0, "w": 66.929, "h": 66.929, "drill": 43.308, "layer": 12}, {"pin": "4", "net": "BT_UART_RX_FROM_MCU_TX", "x": 2560.0, "y": 810.0, "w": 66.929, "h": 66.929, "drill": 43.308, "layer": 12}]}, {"ref": "R_LED", "device": "0603WAF1001T5E", "x": 680.0, "y": 2520.0, "pads": [{"pin": "2", "net": "PWR_LED_A", "x": 709.66, "y": 2520.0, "w": 31.751, "h": 34.016, "drill": 0.0, "layer": 1}, {"pin": "1", "net": "3V3", "x": 650.34, "y": 2520.0, "w": 31.751, "h": 34.016, "drill": 0.0, "layer": 1}]}, {"ref": "R_SCL", "device": "0603WAF1002T5E", "x": 2560.0, "y": 2430.0, "pads": [{"pin": "2", "net": "I2C1_SCL", "x": 2589.66, "y": 2430.0, "w": 31.751, "h": 34.016, "drill": 0.0, "layer": 1}, {"pin": "1", "net": "3V3", "x": 2530.34, "y": 2430.0, "w": 31.751, "h": 34.016, "drill": 0.0, "layer": 1}]}, {"ref": "R_SDA", "device": "0603WAF1002T5E", "x": 2560.0, "y": 2580.0, "pads": [{"pin": "2", "net": "I2C1_SDA", "x": 2589.66, "y": 2580.0, "w": 31.751, "h": 34.016, "drill": 0.0, "layer": 1}, {"pin": "1", "net": "3V3", "x": 2530.34, "y": 2580.0, "w": 31.751, "h": 34.016, "drill": 0.0, "layer": 1}]}], "silks": [{"text": "C_BULK", "x": 620.279, "y": 2342.04, "fs": 45.0, "layer": 3}, {"text": "C_DEC1", "x": 620.279, "y": 647.04, "fs": 45.0, "layer": 3}, {"text": "C_DEC2", "x": 2500.279, "y": 1222.04, "fs": 45.0, "layer": 3}, {"text": "D_PWR", "x": 618.401, "y": 2622.26, "fs": 45.0, "layer": 3}, {"text": "H_LEFT", "x": 1359.196, "y": 625.12, "fs": 45.0, "layer": 3}, {"text": "H_RIGHT", "x": 1959.162, "y": 625.12, "fs": 45.0, "layer": 3}, {"text": "J_OLED", "x": 740.0, "y": 755.0, "fs": 45.0, "layer": 3}, {"text": "J_UART", "x": 2500.0, "y": 1165.0, "fs": 45.0, "layer": 3}, {"text": "R_LED", "x": 622.469, "y": 2485.99, "fs": 45.0, "layer": 3}, {"text": "R_SCL", "x": 2502.469, "y": 2395.99, "fs": 45.0, "layer": 3}, {"text": "R_SDA", "x": 2502.469, "y": 2545.99, "fs": 45.0, "layer": 3}, {"text": "USB SIDE (NORTH) - DO NOT REVERSE", "x": 1130.0, "y": 520.0, "fs": 46.0, "layer": 3}, {"text": "DUPONTZERO CASE02_FAULT_INJECTION 2L V2", "x": 690.0, "y": 3062.0, "fs": 42.0, "layer": 3}, {"text": "3V3 / SOLID", "x": 2070.0, "y": 3062.0, "fs": 38.0, "layer": 3}, {"text": "DUPONTZERO V2.0", "x": 1455.0, "y": 1545.0, "fs": 38.0, "layer": 4}, {"text": "2L SOLID", "x": 1532.0, "y": 1630.0, "fs": 38.0, "layer": 4}, {"text": "EDGE: CHAMFER", "x": 1477.0, "y": 1715.0, "fs": 38.0, "layer": 4}, {"text": "M3", "x": 670.0, "y": 2953.0, "fs": 36.0, "layer": 3}, {"text": "M3", "x": 2500.0, "y": 2953.0, "fs": 36.0, "layer": 3}, {"text": "M3", "x": 670.0, "y": 323.0, "fs": 36.0, "layer": 3}, {"text": "M3", "x": 2500.0, "y": 323.0, "fs": 36.0, "layer": 3}, {"text": "+A", "x": 754.5, "y": 2678.0, "fs": 38.0, "layer": 3}, {"text": "VBAT", "x": 1029.8, "y": 709.0, "fs": 38.0, "layer": 3}, {"text": "C13", "x": 1051.9, "y": 809.0, "fs": 38.0, "layer": 3}, {"text": "C14", "x": 1051.9, "y": 909.0, "fs": 38.0, "layer": 3}, {"text": "C15", "x": 1051.9, "y": 1009.0, "fs": 38.0, "layer": 3}, {"text": "A0", "x": 1073.9, "y": 1109.0, "fs": 38.0, "layer": 3}, {"text": "A1", "x": 1073.9, "y": 1209.0, "fs": 38.0, "layer": 3}, {"text": "A2", "x": 1073.9, "y": 1309.0, "fs": 38.0, "layer": 3}, {"text": "A3", "x": 1073.9, "y": 1409.0, "fs": 38.0, "layer": 3}, {"text": "A4", "x": 1073.9, "y": 1509.0, "fs": 38.0, "layer": 3}, {"text": "A5", "x": 1073.9, "y": 1609.0, "fs": 38.0, "layer": 3}, {"text": "A6", "x": 1073.9, "y": 1709.0, "fs": 38.0, "layer": 3}, {"text": "A7", "x": 1073.9, "y": 1809.0, "fs": 38.0, "layer": 3}, {"text": "B0", "x": 1073.9, "y": 1909.0, "fs": 38.0, "layer": 3}, {"text": "B1", "x": 1073.9, "y": 2009.0, "fs": 38.0, "layer": 3}, {"text": "B10", "x": 1051.9, "y": 2109.0, "fs": 38.0, "layer": 3}, {"text": "B11", "x": 1051.9, "y": 2209.0, "fs": 38.0, "layer": 3}, {"text": "RST", "x": 1051.9, "y": 2309.0, "fs": 38.0, "layer": 3}, {"text": "3V3", "x": 1051.9, "y": 2409.0, "fs": 38.0, "layer": 3}, {"text": "GND", "x": 1051.9, "y": 2509.0, "fs": 38.0, "layer": 3}, {"text": "GND", "x": 1051.9, "y": 2609.0, "fs": 38.0, "layer": 3}, {"text": "5V", "x": 2122.0, "y": 709.0, "fs": 38.0, "layer": 3}, {"text": "GND", "x": 2122.0, "y": 809.0, "fs": 38.0, "layer": 3}, {"text": "3V3", "x": 2122.0, "y": 909.0, "fs": 38.0, "layer": 3}, {"text": "B12", "x": 2122.0, "y": 1009.0, "fs": 38.0, "layer": 3}, {"text": "B13", "x": 2122.0, "y": 1109.0, "fs": 38.0, "layer": 3}, {"text": "B14", "x": 2122.0, "y": 1209.0, "fs": 38.0, "layer": 3}, {"text": "B15", "x": 2122.0, "y": 1309.0, "fs": 38.0, "layer": 3}, {"text": "A8", "x": 2122.0, "y": 1409.0, "fs": 38.0, "layer": 3}, {"text": "A9", "x": 2122.0, "y": 1509.0, "fs": 38.0, "layer": 3}, {"text": "A10", "x": 2122.0, "y": 1609.0, "fs": 38.0, "layer": 3}, {"text": "A11", "x": 2122.0, "y": 1709.0, "fs": 38.0, "layer": 3}, {"text": "A12", "x": 2122.0, "y": 1809.0, "fs": 38.0, "layer": 3}, {"text": "A15", "x": 2122.0, "y": 1909.0, "fs": 38.0, "layer": 3}, {"text": "B3", "x": 2122.0, "y": 2009.0, "fs": 38.0, "layer": 3}, {"text": "B4", "x": 2122.0, "y": 2109.0, "fs": 38.0, "layer": 3}, {"text": "B5", "x": 2122.0, "y": 2209.0, "fs": 38.0, "layer": 3}, {"text": "B6", "x": 2122.0, "y": 2309.0, "fs": 38.0, "layer": 3}, {"text": "B7", "x": 2122.0, "y": 2409.0, "fs": 38.0, "layer": 3}, {"text": "B8", "x": 2122.0, "y": 2509.0, "fs": 38.0, "layer": 3}, {"text": "B9", "x": 2122.0, "y": 2609.0, "fs": 38.0, "layer": 3}, {"text": "3V3", "x": 535.9, "y": 829.0, "fs": 38.0, "layer": 3}, {"text": "GND", "x": 535.9, "y": 929.0, "fs": 38.0, "layer": 3}, {"text": "SCL", "x": 535.9, "y": 1029.0, "fs": 38.0, "layer": 3}, {"text": "SDA", "x": 535.9, "y": 1129.0, "fs": 38.0, "layer": 3}, {"text": "3V3", "x": 2638.0, "y": 1129.0, "fs": 38.0, "layer": 3}, {"text": "GND", "x": 2638.0, "y": 1029.0, "fs": 38.0, "layer": 3}, {"text": "TXD", "x": 2638.0, "y": 929.0, "fs": 38.0, "layer": 3}, {"text": "RXD", "x": 2638.0, "y": 829.0, "fs": 38.0, "layer": 3}, {"text": "PIN1", "x": 1007.0, "y": 618.0, "fs": 40.0, "layer": 3}]};
+const svgNew = document.getElementById("pcbNew");
+const svgOld = document.getElementById("pcbOld");
+const tipText = document.getElementById("tipText");
 const NS = "http://www.w3.org/2000/svg";
 function el(tag, attrs, parent) {
   const n = document.createElementNS(NS, tag);
@@ -141,45 +303,44 @@ function el(tag, attrs, parent) {
   if (parent) parent.appendChild(n);
   return n;
 }
-const gBoard = el("g", {id:"g-board"}, svg);
-const gPlanes = el("g", {id:"g-planes"}, svg);
-const gL2 = el("g", {id:"g-l2"}, svg);
-const gL1 = el("g", {id:"g-l1"}, svg);
-const gPads = el("g", {id:"g-pads"}, svg);
-const gSilk = el("g", {id:"g-silk"}, svg);
-const gFault = el("g", {id:"g-fault", style:"display:none"}, svg);
 
-const b = DATA.board;
-if (DATA.outlinePolys && DATA.outlinePolys.length) {
-  for (const pts of DATA.outlinePolys) {
-    el("polygon", {points:pts, fill:"#0c2419", stroke:"#facc15", "stroke-width":14, "stroke-linejoin":"round"}, gBoard);
-  }
-} else {
-  el("rect", {x:b.x, y:b.y, width:b.w, height:b.h, fill:"#0c2419", stroke:"#facc15", "stroke-width":14, rx:16}, gBoard);
-}
-if (DATA.pourPolys && DATA.pourPolys.length) {
-  for (const pts of DATA.pourPolys) {
-    el("polygon", {points:pts, fill:"rgba(20,184,166,0.14)", stroke:"#14b8a6", "stroke-dasharray":"24 14", "stroke-width":5}, gPlanes);
-  }
-} else {
-  el("rect", {x:b.x+25, y:b.y+25, width:b.w-50, height:b.h-50, fill:"rgba(20,184,166,0.14)", stroke:"#14b8a6", "stroke-dasharray":"24 14", "stroke-width":5}, gPlanes);
-}
-for (const pts of (DATA.silkPolys || [])) {
-  el("polygon", {points:pts, fill:"none", stroke:"rgba(248,250,252,0.55)", "stroke-width":5, "stroke-dasharray":"14 8"}, gSilk);
-}
+const LAYER_COLORS = Object.fromEntries(DATA.layers.map(l => [l.id, l.color]));
+const state = { mode: "all", pads: true, silk3: true, silk4: false, mirror: false, compare: true };
 
+// 1. Render REAL v0.2 .epcb2 board into svgNew
+const gGhost = el("g", {}, svgNew);
+const gBoard = el("g", {}, svgNew);
+const layerGroups = {};
+for (const l of DATA.layers) layerGroups[l.id] = el("g", {"data-lid": l.id}, svgNew);
+const gPads = el("g", {}, svgNew);
+const gSilk3 = el("g", {}, svgNew);
+const gSilk4 = el("g", {style:"display:none"}, svgNew);
+const gFault = el("g", {style:"display:none"}, svgNew);
+const gFocusNew = el("g", {}, svgNew);
+
+const oR = DATA.oldRect;
+el("rect", {x:oR.x, y:oR.y, width:oR.w, height:oR.h, fill:"none", stroke:"rgba(148,163,184,0.35)", "stroke-width":9, "stroke-dasharray":"28 18"}, gGhost);
+
+for (const pts of (DATA.outlinePolys || [])) {
+  el("polygon", {points:pts, fill:"#092019", stroke:"#2dd4bf", "stroke-width":14, "stroke-linejoin":"round"}, gBoard);
+}
+for (const p of (DATA.poursSvg || [])) {
+  const grp = layerGroups[p.layer] || gBoard;
+  const col = LAYER_COLORS[p.layer] || "#14b8a6";
+  el("polygon", {points:p.pts, fill:col, "fill-opacity":"0.13", stroke:col, "stroke-opacity":"0.55", "stroke-dasharray":"24 14", "stroke-width":5}, grp);
+}
 for (const t of DATA.tracks) {
-  const grp = t.layer === 2 ? gL2 : gL1;
-  const col = t.layer === 2 ? "#3b82f6" : "#ef4444";
-  el("line", {x1:t.x1, y1:t.y1, x2:t.x2, y2:t.y2, stroke:col, "stroke-width":Math.max(10, t.w*1.3), "stroke-linecap":"round"}, grp);
+  const grp = layerGroups[t.layer] || layerGroups[1];
+  const col = LAYER_COLORS[t.layer] || "#ef4444";
+  el("line", {x1:t.x1, y1:t.y1, x2:t.x2, y2:t.y2, stroke:col, "stroke-width":Math.max(10, t.w*1.35), "stroke-linecap":"round"}, grp);
 }
 for (const v of DATA.vias) {
-  el("circle", {cx:v.x, cy:v.y, r:Math.max(11, v.dia/2), fill:"#eab308", stroke:"#111", "stroke-width":2}, gPads);
-  el("circle", {cx:v.x, cy:v.y, r:Math.max(5, v.drill/2), fill:"#070b15"}, gPads);
+  el("circle", {cx:v.x, cy:v.y, r:Math.max(11, v.dia/2), fill:"#eab308", stroke:"#0b1020", "stroke-width":2}, gPads);
+  el("circle", {cx:v.x, cy:v.y, r:Math.max(5, v.drill/2), fill:"#060a14"}, gPads);
 }
 for (const h of DATA.holes) {
   el("circle", {cx:h.x, cy:h.y, r:h.drill*0.75, fill:"none", stroke:"#94a3b8", "stroke-width":8, "stroke-dasharray":"14 8"}, gPads);
-  el("circle", {cx:h.x, cy:h.y, r:h.drill/2, fill:"#070b15", stroke:"#cbd5e1", "stroke-width":5}, gPads);
+  el("circle", {cx:h.x, cy:h.y, r:h.drill/2, fill:"#060a14", stroke:"#cbd5e1", "stroke-width":5}, gPads);
 }
 let leftPads = [], rightPads = [];
 for (const c of DATA.components) {
@@ -189,67 +350,169 @@ for (const c of DATA.components) {
     const node = p.drill > 0
       ? el("circle", {cx:p.x, cy:p.y, r:Math.max(24, p.w/2), fill, stroke:"#0f172a", "stroke-width":4}, gPads)
       : el("rect", {x:p.x-p.w/2, y:p.y-p.h/2, width:p.w, height:p.h, fill, stroke:"#0f172a", "stroke-width":3}, gPads);
-    if (p.drill > 0) el("circle", {cx:p.x, cy:p.y, r:Math.max(12, p.drill/2), fill:"#070b15"}, gPads);
+    if (p.drill > 0) el("circle", {cx:p.x, cy:p.y, r:Math.max(12, p.drill/2), fill:"#060a14"}, gPads);
     node.addEventListener("mouseenter", () => {
-      tip.textContent = `${c.ref}.${p.pin} | Net: ${p.net || "NC"} | Coord: (${p.x.toFixed(1)}, ${p.y.toFixed(1)}) mil`;
+      tipText.textContent = `${c.ref}.${p.pin} | Net: ${p.net || "NC"} | Coord: (${p.x.toFixed(1)}, ${p.y.toFixed(1)}) mil`;
     });
     if (c.ref === "H_LEFT") leftPads.push(p);
     if (c.ref === "H_RIGHT") rightPads.push(p);
   }
 }
+for (const pts of (DATA.silkPolys || [])) {
+  el("polygon", {points:pts, fill:"none", stroke:"rgba(248,250,252,0.68)", "stroke-width":5}, gSilk3);
+}
 for (const s of DATA.silks) {
-  const t = el("text", {x:s.x, y:s.y, fill:"#f8fafc", "font-size":Math.max(32, s.fs), "font-family":"monospace"}, gSilk);
+  const grp = s.layer === 4 ? gSilk4 : gSilk3;
+  const col = s.layer === 4 ? "#86efac" : "#f8fafc";
+  const t = el("text", {x:s.x, y:s.y, fill:col, "font-size":Math.max(32, s.fs), "font-family":"monospace", "font-weight":"600"}, grp);
   t.textContent = s.text;
 }
-// Mirror fault red X-cross overlay between H_LEFT & H_RIGHT
 for (let i = 0; i < Math.min(leftPads.length, rightPads.length); i += 3) {
   const a = leftPads[i], bp = rightPads[i];
-  el("line", {x1:a.x, y1:a.y, x2:bp.x, y2:bp.y, stroke:"#ef4444", "stroke-width":10, "stroke-dasharray":"20 12"}, gFault);
+  el("line", {x1:a.x, y1:a.y, x2:bp.x, y2:bp.y, stroke:"#ef4444", "stroke-width":11, "stroke-dasharray":"22 12"}, gFault);
 }
-document.querySelectorAll("button.tog[data-layer]").forEach(btn => {
+
+// 2. Render same-scale v0.1 baseline schematic comparison into svgOld (showing exact footprint expansion + co-linear/crosstalk issues caught!)
+const gOldBase = el("g", {}, svgOld);
+const gFocusOld = el("g", {}, svgOld);
+el("rect", {x:oR.x, y:oR.y, width:oR.w, height:oR.h, fill:"#140e24", stroke:"#a855f7", "stroke-width":14, rx:24}, gOldBase);
+// Outer solid copper flood overlay (representing v0.1 blind outer flood)
+el("rect", {x:oR.x+30, y:oR.y+30, width:oR.w-60, height:oR.h-60, fill:"rgba(168,85,247,0.10)", stroke:"rgba(192,132,252,0.35)", "stroke-dasharray":"18 14", "stroke-width":5}, gOldBase);
+// Show core sockets at exact same physical coordinates + wider horizontal v0.1 wing layout & orange highlight on caught v0.1 hazards
+for (const c of DATA.components) {
+  if (c.ref === "H_LEFT" || c.ref === "H_RIGHT") {
+    for (const p of c.pads) {
+      el("circle", {cx:p.x, cy:p.y, r:26, fill:"#c084fc", stroke:"#1e1033", "stroke-width":3}, gOldBase);
+      el("circle", {cx:p.x, cy:p.y, r:12, fill:"#140e24"}, gOldBase);
+    }
+  }
+}
+const b = DATA.board;
+const oldLeftX = oR.x + 290, oldRightX = oR.x + oR.w - 290;
+const oldModYs = [b.y + 420, b.y + 1020];
+for (const my of oldModYs) {
+  // Horizontal 4P wing headers from v0.1 (co-linear escape -> caused 38 DRC errors & 75mm crosstalk!)
+  for (const wx of [oldLeftX, oldRightX]) {
+    for (let k = 0; k < 4; k++) {
+      const px = wx - 150 + k * 100;
+      el("circle", {cx:px, cy:my, r:25, fill:"#94a3b8", stroke:"#1e1033", "stroke-width":3}, gOldBase);
+    }
+    // Highlight v0.1 co-linear horizontal track collision in amber-orange
+    el("line", {x1:wx+50, y1:my, x2:wx < (oR.x+oR.w/2) ? (b.x+b.w*0.35) : (b.x+b.w*0.65), y2:my, stroke:"#f59e0b", "stroke-width":14, "stroke-dasharray":"22 10"}, gOldBase);
+    el("line", {x1:wx+150, y1:my+14, x2:wx < (oR.x+oR.w/2) ? (b.x+b.w*0.35) : (b.x+b.w*0.65), y2:my+14, stroke:"#ef4444", "stroke-width":12}, gOldBase);
+  }
+}
+const warnLbl1 = el("text", {x:oR.x+110, y:oR.y+120, fill:"#fbbf24", "font-size":62, "font-family":"monospace", "font-weight":"700"}, gOldBase);
+warnLbl1.textContent = "v0.1: 横排共线 + 38 隐性 DRC + 串扰";
+const warnLbl2 = el("text", {x:oR.x+110, y:oR.y+oR.h-70, fill:"#c084fc", "font-size":54, "font-family":"monospace"}, gOldBase);
+warnLbl2.textContent = "橙/红标出: 共线短接 & 近距平行 <3W";
+
+function applyLayers() {
+  for (const l of DATA.layers) {
+    const grp = layerGroups[l.id];
+    if (!grp) continue;
+    grp.style.display = (state.mode === "all" || state.mode === `layer-${l.id}`) ? "" : "none";
+  }
+  gPads.style.display = state.pads ? "" : "none";
+  gSilk3.style.display = state.silk3 ? "" : "none";
+  gSilk4.style.display = state.silk4 ? "" : "none";
+}
+
+document.querySelectorAll("#layerBar button.tog").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#layerBar button.tog").forEach(x => x.classList.remove("on"));
+    btn.classList.add("on");
+    state.mode = btn.dataset.mode;
+    applyLayers();
+  });
+});
+document.querySelectorAll("button.tog[data-ov]").forEach(btn => {
   btn.addEventListener("click", () => {
     btn.classList.toggle("on");
-    const map = {l1:gL1, l2:gL2, planes:gPlanes, pads:gPads, silk:gSilk};
-    map[btn.dataset.layer].style.display = btn.classList.contains("on") ? "" : "none";
+    state[btn.dataset.ov] = btn.classList.contains("on");
+    applyLayers();
   });
 });
 const btnMir = document.getElementById("btnMirrorSim");
 const banner = document.getElementById("mirrorBanner");
 btnMir.addEventListener("click", () => {
-  const on = btnMir.classList.toggle("danger");
-  gFault.style.display = on ? "" : "none";
-  banner.style.display = on ? "block" : "none";
+  state.mirror = btnMir.classList.toggle("danger");
+  gFault.style.display = state.mirror ? "" : "none";
+  banner.style.display = state.mirror ? "block" : "none";
 });
-// Microscope pan & zoom (wheel + drag + toolbar buttons)
+const btnCmp = document.getElementById("btnCompare");
+const dualGrid = document.getElementById("dualGrid");
+const paneOld = document.getElementById("paneOld");
+btnCmp.addEventListener("click", () => {
+  state.compare = btnCmp.classList.toggle("on");
+  paneOld.style.display = state.compare ? "" : "none";
+  dualGrid.classList.toggle("single", !state.compare);
+});
+
+// Synchronized microscope pan / wheel zoom / click-to-zoom focus ring across BOTH boards!
 const initVB = DATA.viewBox.split(" ").map(Number);
 let vb = [...initVB];
-const applyVB = () => svg.setAttribute("viewBox", vb.map(v => v.toFixed(1)).join(" "));
-const zoomAt = (factor, fx = 0.5, fy = 0.5) => {
+function applyVB() {
+  const s = vb.map(v => v.toFixed(1)).join(" ");
+  svgNew.setAttribute("viewBox", s);
+  svgOld.setAttribute("viewBox", s);
+}
+function zoomAt(factor, fx = 0.5, fy = 0.5) {
   const nw = Math.max(450, Math.min(initVB[2] * 1.6, vb[2] * factor));
   const nh = Math.max(450, Math.min(initVB[3] * 1.6, vb[3] * factor));
   vb[0] += (vb[2] - nw) * fx;
   vb[1] += (vb[3] - nh) * fy;
   vb[2] = nw; vb[3] = nh;
   applyVB();
-};
+}
+function drawFocusRing(wx, wy) {
+  for (const g of [gFocusNew, gFocusOld]) {
+    g.innerHTML = "";
+    el("circle", {cx:wx, cy:wy, r:95, fill:"none", stroke:"#ffffff", "stroke-width":10}, g);
+    el("circle", {cx:wx, cy:wy, r:18, fill:"none", stroke:"#38bdf8", "stroke-width":6}, g);
+  }
+}
+function bindSvgNav(svgEl) {
+  svgEl.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const r = svgEl.getBoundingClientRect();
+    zoomAt(e.deltaY < 0 ? 0.84 : 1.19, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+  }, {passive:false});
+  let drag = null, moved = false;
+  svgEl.addEventListener("mousedown", (e) => {
+    drag = {x:e.clientX, y:e.clientY, vx:vb[0], vy:vb[1]};
+    moved = false;
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.hypot(dx, dy) > 4) moved = true;
+    const r = svgEl.getBoundingClientRect();
+    vb[0] = drag.vx - dx * (vb[2] / r.width);
+    vb[1] = drag.vy - dy * (vb[3] / r.height);
+    applyVB();
+  });
+  window.addEventListener("mouseup", (e) => {
+    if (drag && !moved) {
+      const r = svgEl.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+        const fx = (e.clientX - r.left) / r.width;
+        const fy = (e.clientY - r.top) / r.height;
+        const wx = vb[0] + fx * vb[2];
+        const wy = vb[1] + fy * vb[3];
+        drawFocusRing(wx, wy);
+        zoomAt(0.68, fx, fy);
+      }
+    }
+    drag = null;
+  });
+}
+bindSvgNav(svgNew);
+bindSvgNav(svgOld);
 document.getElementById("btnZoomIn").addEventListener("click", () => zoomAt(0.75));
 document.getElementById("btnZoomOut").addEventListener("click", () => zoomAt(1.33));
-document.getElementById("btnZoomReset").addEventListener("click", () => { vb = [...initVB]; applyVB(); });
-svg.addEventListener("wheel", (e) => {
-  e.preventDefault();
-  const r = svg.getBoundingClientRect();
-  zoomAt(e.deltaY < 0 ? 0.85 : 1.18, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
-}, {passive:false});
-let drag = null;
-svg.addEventListener("mousedown", (e) => { drag = {x:e.clientX, y:e.clientY, vx:vb[0], vy:vb[1]}; svg.style.cursor = "grabbing"; });
-window.addEventListener("mousemove", (e) => {
-  if (!drag) return;
-  const r = svg.getBoundingClientRect();
-  vb[0] = drag.vx - (e.clientX - drag.x) * (vb[2] / r.width);
-  vb[1] = drag.vy - (e.clientY - drag.y) * (vb[3] / r.height);
-  applyVB();
-});
-window.addEventListener("mouseup", () => { drag = null; svg.style.cursor = "grab"; });
+document.getElementById("btnZoomReset").addEventListener("click", () => { vb = [...initVB]; gFocusNew.innerHTML = ""; gFocusOld.innerHTML = ""; applyVB(); });
+applyLayers();
 </script>
 </body>
 </html>
