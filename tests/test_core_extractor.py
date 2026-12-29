@@ -29,6 +29,26 @@ class TestCoreExtractorAndMetrics(unittest.TestCase):
         self.assertTrue(lg["passed"])
         self.assertEqual(lg["max_delta_mil"], 0.0)
 
+    def test_heterogeneous_30p_900mil_external_eprj3_with_usbc(self) -> None:
+        """Prove arbitrary non-40P/non-600mil external geometry extraction & Type-C filtering (30P 2x15P, 900 mil)."""
+        ext_30p = Path("examples/external_esp32_30p_900mil/external_esp32_30p_900mil.eprj3")
+        self.assertTrue(ext_30p.is_file(), f"Missing 30P fixture: {ext_30p}")
+
+        spec = extract_core_board_spec(ext_30p)
+        self.assertEqual(len(spec.pins), 30)
+        self.assertEqual(sorted({p.header for p in spec.pins}), ["J_L15", "J_R15"])
+        xs = sorted({round(p.x_mil, 1) for p in spec.pins})
+        self.assertEqual(xs, [-450.0, 450.0])  # 900.0 mil row spacing!
+        self.assertEqual(spec.usb_edge, "south")
+        self.assertIn("EN", {p.signal for p in spec.pins})
+        self.assertIn("3V3", {p.signal for p in spec.pins})
+
+        mated = solve_mating(spec, 1600.0, 1600.0, 0.0, mount="bottom_plug")
+        lg = verify_lock_guard(mated["lock_guard"], mated["pins"])
+        self.assertTrue(lg["passed"])
+        self.assertEqual(lg["max_delta_mil"], 0.0)
+        self.assertIsNotNone(mated["usb_keepout"])
+
 
 if __name__ == "__main__":
     unittest.main()

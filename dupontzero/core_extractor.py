@@ -265,7 +265,17 @@ def extract_core_board_spec(
         wanted = set(header_refs)
         headers = [c for c in comps if c["ref"] in wanted]
     else:
-        headers = [c for c in comps if len(c["pads"]) >= min_header_pins and any(p["drill_mil"] > 0 for p in c["pads"])]
+        headers = []
+        for c in comps:
+            pads = c["pads"]
+            if len(pads) < min_header_pins:
+                continue
+            tag = f"{c['ref']} {c['device']}".upper()
+            if "USB" in tag or "TYPE-C" in tag:
+                continue
+            tht_ratio = sum(1 for p in pads if p["drill_mil"] > 0) / len(pads)
+            if tht_ratio >= 0.75:
+                headers.append(c)
     if not headers:
         raise ValueError(f"No multi-pin mating headers (>= {min_header_pins} pins) found in {geom['epcb2']}")
 
@@ -283,7 +293,10 @@ def extract_core_board_spec(
 
     core_pins: list[CorePin] = []
     for h in sorted(headers, key=lambda item: item["ref"]):
-        for p in sorted(h["pads"], key=lambda item: int(item["pin"]) if item["pin"].isdigit() else item["pin"]):
+        for p in sorted(
+            h["pads"],
+            key=lambda item: (0, int(item["pin"]), "") if str(item["pin"]).isdigit() else (1, 0, str(item["pin"])),
+        ):
             sig = p["net"] or f"NC_{h['ref']}_{p['pin']}"
             dom = "GND" if sig.upper() == "GND" else "5V" if sig.upper() in ("5V", "VBUS") else "3V3"
             core_pins.append(CorePin(

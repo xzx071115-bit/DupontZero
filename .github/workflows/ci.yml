@@ -87,8 +87,9 @@ jobs:
 
       - name: Verify CLI subcommands, docs showcase, split docs, and image assets
         run: |
-          dupontzero bench --help
+          dupontzero bench --config benchmarks/vendors.example.json --dry-run --out /tmp/bench_dry.json --md-out /tmp/bench_dry.md > /dev/null
           dupontzero extract-core examples/external_stm32_core_40p/external_stm32_core_40p.eprj3 --mount bottom_plug > /dev/null
+          dupontzero extract-core examples/external_esp32_30p_900mil/external_esp32_30p_900mil.eprj3 --mount bottom_plug > /dev/null
           dupontzero render-evidence --help
           dupontzero export-fab --help
           python - <<'PY'
@@ -112,6 +113,8 @@ jobs:
               "docs/assets/evidence/case05_pcb_2d.png",
               "docs/assets/evidence/case05_pcb_3d.png",
               "examples/external_stm32_core_40p/external_stm32_core_40p.eprj3",
+              "examples/external_esp32_30p_900mil/external_esp32_30p_900mil.eprj3",
+              "tests/test_vendor_bench.py",
               ".github/ISSUE_TEMPLATE/submit_core_board.yml",
               ".github/ISSUE_TEMPLATE/add_peripheral_module.yml",
               "skills/dupontzero/SKILL.md",

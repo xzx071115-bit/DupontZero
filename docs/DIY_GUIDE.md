@@ -51,11 +51,11 @@
 # 1. 生成原生 .eprj3、双会话重开签核、导出 Pinout.csv / BOM.csv / DRC.json 及离线交互报告
 dupontzero run-case my_board.json --html work/my_report.html
 
-# 2. 实战示例：直接导入外部任意 .eprj3 核心板（仓库自带可复现样例，无需修改内置代码）
-# 2a. 纯离线 5ms 提取外部核心板真实 40 针排针坐标，并输出底插 X 轴镜像指纹锁（Windows/macOS/Linux 通用）
-dupontzero extract-core examples/external_stm32_core_40p/external_stm32_core_40p.eprj3 --mount bottom_plug
+# 2. 实战示例：直接导入外部任意异构 .eprj3 核心板（仓库自带 30P·900mil 与 40P·600mil 两套样例）
+# 2a. 纯离线 5ms 提取异构 30P (2×15P) 900mil 排距 + Type-C 外部核心板，自动输出底插 X 镜像指纹锁（全平台免 EDA）
+dupontzero extract-core examples/external_esp32_30p_900mil/external_esp32_30p_900mil.eprj3 --mount bottom_plug
 
-# 2b. 以该外部 .eprj3 为物理母版，直接生成 0.000 mil 对插底板 + Gerber/CPL 制造包
+# 2b. 以任意外部 .eprj3 为物理母版，单行命令生成 0.000 mil 对插底板 + Gerber/CPL 制造包（Bash / PowerShell 通用）
 dupontzero run-case cases/case01_stm32_carrier.json --core-eprj3 examples/external_stm32_core_40p/external_stm32_core_40p.eprj3 --out work/from_external --html work/from_external_report.html
 
 # 3. 一键导出本机嘉立创EDA原生 2D / 3D / 双页原理图高清 PNG 证据图
@@ -81,6 +81,9 @@ $env:DASHSCOPE_API_KEY="sk-..."
 $env:GEMINI_API_KEY="AIza..."
 # 若跑本地 Ollama，无需 Key，把 base_url 指向 http://127.0.0.1:11434/v1/chat/completions 即可
 
-# 3. 同一版本、同一组 3 项标准任务自动评测并输出可复现报告
-dupontzero bench --config benchmarks/vendors.local.json --out benchmarks/latest_results.json
+# 3. 零费用离线自检 10 厂商协议解析、T4 端到端出板与自愈榜单导出：
+dupontzero bench --config benchmarks/vendors.example.json --dry-run --out work/bench_dry.json --md-out work/DRYRUN_BOARD.md
+
+# 4. 同一版本、同一组 4 项标准任务正式实跑并自动输出 JSON 日志 + 可贴进 README 的 Markdown 榜单：
+dupontzero bench --config benchmarks/vendors.local.json --out benchmarks/latest_results.json --md-out benchmarks/LEADERBOARD.md
 ```

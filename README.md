@@ -23,6 +23,9 @@ DupontZero 不是“纯脚本画板工具”，而是采用 **「LLM 认知规�
 - **AI Agent（LLM + [SKILL.md](skills/dupontzero/SKILL.md) + [AGENTS.md](AGENTS.md)）负责**：听懂用户自然语言硬件需求 → 自动选择核心板与外设接口 → 依据物理规则决定层数、铺铜策略与板角工艺 → 遇到 `TrueGate` / `LockGuard` / `FabGuard` 阻断时分析原因并自动回滚修复。
 - **确定性 Python 引擎（零第三方依赖）负责**：把所有大模型容易产生幻觉的硬环节彻底锁死——顶/底插 X 轴刚体镜像（`0.000 mil`）、母座指纹锁防漂移、双锁原生严格 DRC、双会话重开验铜、RS-274X 阻焊开窗核验。
 
+> **主流 AI 编程/Agent 宿主零配置接入**：在 **Cursor / Claude Code / Codex / Google Antigravity** 中直接打开本仓库，宿主会自动加载 [`AGENTS.md`](AGENTS.md) 与 [`skills/dupontzero/SKILL.md`](skills/dupontzero/SKILL.md)。直接发送一句自然语言即可触发全流程出板，例如：  
+> *「按 DupontZero 规范，帮我把 ESP32-S3 核心板做成一块 6 层底插扩展底板（V-Cut 90° 直角、表层不盲灌铜、带 RF 全层净空），接入 OLED、GPS 串口、TB6612 与电池分压 ADC，并跑通双锁严格 DRC 与 Gerber 阻焊核验。」*
+
 <details>
 <summary>💬 展开查看端到端自然语言 Agent 执行实录（自然语言 → 抓出底层排母翻层与漂移缺陷 → 自动修复通过）</summary>
 
@@ -131,18 +134,18 @@ pip install --no-deps -e .
 | **离线轻量模式** | **Windows / macOS / Linux** | **不需要** | `dupontzero selftest`、`python -m unittest discover -s tests -v`、`dupontzero extract-core examples/external_stm32_core_40p/external_stm32_core_40p.eprj3 --mount bottom_plug`、双击 [`docs/index.html`](docs/index.html) |
 | **完整无头签核模式** | Windows 10/11 x64 | 需要 **嘉立创EDA专业版**（实测 `4.1.128`） | `dupontzero doctor`、`dupontzero run-case case05_8layer_vcut_carrier --html docs/case05_report.html`、`dupontzero export-fab`、`dupontzero render-evidence` |
 
-### 打破“写死模板”：直接导入任意第三方 `.eprj3` 核心板
+### 打破“写死模板”：直接导入任意异构第三方 `.eprj3` 核心板
 
-仓库内置了可直接复现的外部工程样例 [`examples/external_stm32_core_40p/`](examples/external_stm32_core_40p/)（也可替换为立创梁山派、RP2040/Pico 等任意外部 `.eprj3`）：
+仓库内置两套完全不同排针规格的真实外部工程样例（可直接跨平台离线验证，打破“只特化 40P”质疑）：
+- **异构 30P · 900 mil 排距 + Type-C（ESP32-DevKit-30P 规格，非内置针数/排距）**：[`examples/external_esp32_30p_900mil/`](examples/external_esp32_30p_900mil/) — 自动过滤 16 脚 Type-C 连接器、提取 `J_L15/J_R15` 共 30 针与真实网络名，自动识别南侧 USB 插拔净空区。
+- **标准 40P · 600 mil 排距（STM32 规格）**：[`examples/external_stm32_core_40p/`](examples/external_stm32_core_40p/)。
 
-```powershell
-# ① 纯离线 5ms 提取外部核心板真实 40 针排针物理坐标，并生成底插 X 轴镜像指纹锁（跨平台无需安装 EDA）
-dupontzero extract-core examples/external_stm32_core_40p/external_stm32_core_40p.eprj3 --mount bottom_plug
+```bash
+# ① 纯离线 5ms 提取异构 30P · 900mil 外部核心板真实排针、USB 净空与底插 X 镜像指纹锁（Windows/macOS/Linux 通用）
+dupontzero extract-core examples/external_esp32_30p_900mil/external_esp32_30p_900mil.eprj3 --mount bottom_plug
 
-# ② 直接以该外部 .eprj3 为物理母版，一键生成 0.000 mil 对插底板 + 生产 Gerber 包
-dupontzero run-case cases/case01_stm32_carrier.json `
-  --core-eprj3 examples/external_stm32_core_40p/external_stm32_core_40p.eprj3 `
-  --out work/from_external --html work/from_external_report.html
+# ② 直接以外部 .eprj3 为物理母版，一键生成 0.000 mil 对插底板 + 生产 Gerber 包（单行命令，Bash / PowerShell 通用）
+dupontzero run-case cases/case01_stm32_carrier.json --core-eprj3 examples/external_stm32_core_40p/external_stm32_core_40p.eprj3 --out work/from_external --html work/from_external_report.html
 ```
 完整字段表与自定义配置指南见 [docs/DIY_GUIDE.md](docs/DIY_GUIDE.md)。
 
@@ -192,11 +195,19 @@ dupontzero run-case cases/case01_stm32_carrier.json `
 
 ---
 
-## 6. 跨 10 家模型厂商统一兼容评测台
+## 6. 跨 10 家模型厂商统一 4 任务评测台（含端到端出板、门禁自愈与自动榜单）
 
-DupontZero 内置纯标准库多协议评测台（[vendor_bench.py](dupontzero/vendor_bench.py)，支持 OpenAI 兼容 / Anthropic / Gemini / 本地 Ollama），用**同一作品版本 + 同一组 3 项确定性任务**（底插 X 轴镜像推导、电气冲突拦截、受控 JSON 引脚编排）自动判分并留存可复现日志：
+DupontZero 内置纯标准库多协议评测台（[vendor_bench.py](dupontzero/vendor_bench.py)，支持 OpenAI 兼容 / Anthropic / Gemini / 本地 Ollama，兼容 DeepSeek-R1/QwQ 等 `<think>` 推理标签），用**同一作品版本 + 同一组 4 项确定性任务**自动判分、自动记录**首轮通过率 vs 门禁拦截后自愈通过率、平均耗时与 Token 消耗**，并一键导出可直接贴入 README 的 Markdown 榜单：
 
-- **当前状态（诚实口径）**：评测引擎、自动判分器与 10 家全球原厂模板（`Google` / `OpenAI` / `DeepSeekAI` / `字节跳动` / `阿里巴巴` / `腾讯` / `小米` / `Anthropic` / `智谱` / `MiniMax`，见 [benchmarks/vendors.example.json](benchmarks/vendors.example.json)）均已就绪并通过 CI；**坚持零编造数据原则**，待接入实测 API Key / 本地 Ollama 后将按统一模板归档各厂商通过率、报错拦截率与耗时实测表（运行命令见 [DIY 指南第 3 步](docs/DIY_GUIDE.md#第-3-步配置大模型-api-key-运行多厂商兼容评测可选)）。
+- **4 项统一标准任务**：`T1` STM32 冲突检测与引脚编排 · `T2` 底插镜像/电气故障诊断 + `10 mil` 单位校准 · `T3` ESP32-S3 避 Strapping/PSRAM 编排 · **`T4` 端到端自然语言需求 → 完整 `case.json` → 离线通过 `MateSolver + BoardProfile + BOMGuard` 全门禁**。
+- **零费用回归校验与一键出榜**：
+  ```bash
+  # 零 API 费用验证 10 家协议解析、门禁自愈闭环与 Markdown 榜单导出（已纳入 CI）
+  dupontzero bench --config benchmarks/vendors.example.json --dry-run --out work/bench_dry.json --md-out work/DRYRUN_BOARD.md
+  # 配置任意多家 API Key 或本地 Ollama 后实跑直出正式榜单：
+  dupontzero bench --config benchmarks/vendors.local.json --out benchmarks/latest_results.json --md-out benchmarks/LEADERBOARD.md
+  ```
+- **当前状态（诚实口径）**：4 任务引擎、自动自愈判分器、16 项回归测试（含 [test_vendor_bench.py](tests/test_vendor_bench.py)）与 10 家原厂模板（`Google` / `OpenAI` / `DeepSeekAI` / `字节跳动` / `阿里巴巴` / `腾讯` / `小米` / `Anthropic` / `智谱` / `MiniMax`，见 [vendors.example.json](benchmarks/vendors.example.json)）均已就绪并通过 CI；坚持零编造跑分原则，待统一实跑云端/本地模型后直接归档 `LEADERBOARD.md` 实测表。
 
 ---
 
