@@ -1,0 +1,41 @@
+name: "🔌 提交核心板档案（Core Board Profile / .eprj3）"
+description: 分享你常用的开发板或核心板（如立创梁山派、RP2040/Pico、STM32H7 等），帮助 DupontZero 原生适配更多核心板！
+title: "[CoreBoard] 新增核心板适配："
+labels: ["enhancement", "core-board"]
+body:
+  - type: input
+    id: board_name
+    attributes:
+      label: 核心板型号与名称
+      placeholder: 例如：立创梁山派天空星 STM32F407 / Raspberry Pi Pico (RP2040 40P)
+    validations:
+      required: true
+  - type: input
+    id: header_spec
+    attributes:
+      label: 双排针规格与中心距
+      placeholder: 例如：2×20P，2.54 mm 间距，左右排距 600 mil / 700 mil
+    validations:
+      required: true
+  - type: dropdown
+    id: rf_antenna
+    attributes:
+      label: 是否自带板载 Wi-Fi / BLE 射频天线？
+      options:
+        - "否（纯有线 MCU）"
+        - "是 - 北侧天线（需全层净空挖空）"
+        - "是 - 南侧天线（需全层净空挖空）"
+    validations:
+      required: true
+  - type: textarea
+    id: reserved_pins
+    attributes:
+      label: 保留脚与禁止误占引脚（Boot / Strapping / SWD / Flash / PSRAM）
+      placeholder: 例如：PA13/PA14 (SWD), BOOT0, NRST, GPIO35-37 (Octal PSRAM)
+    validations:
+      required: true
+  - type: textarea
+    id: source_link
+    attributes:
+      label: 开源链接或 .eprj3 工程来源（可选）
+      placeholder: 贴上立创开源硬件平台 / GitHub 链接，或说明已通过 dupontzero extract-core 导出的 JSON

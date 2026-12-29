@@ -1,0 +1,40 @@
+name: "🧩 新增外设模块模板（Peripheral Module）"
+description: 提交常用传感器、通信、显示或驱动模块（如 CAN、RS485、LoRa、W25Q64、舵机等），扩展去杜邦线一键配对能力！
+title: "[Module] 新增外设模块："
+labels: ["enhancement", "module"]
+body:
+  - type: input
+    id: mod_name
+    attributes:
+      label: 模块名称与常用型号
+      placeholder: 例如：TJA1050 CAN 收发模块 / MAX485 RS485 模块 / SD 卡槽
+    validations:
+      required: true
+  - type: dropdown
+    id: bus_type
+    attributes:
+      label: 总线/接口类型
+      options:
+        - "I2C"
+        - "UART"
+        - "SPI"
+        - "CAN / RS485"
+        - "PWM / 电机驱动"
+        - "ADC / 模拟传感器"
+        - "其他"
+    validations:
+      required: true
+  - type: input
+    id: pin_order
+    attributes:
+      label: 接口引脚顺序与电压域
+      placeholder: 例如：3V3, GND, TX, RX（3.3V 逻辑，峰值 80 mA）
+    validations:
+      required: true
+  - type: textarea
+    id: special_rules
+    attributes:
+      label: 必备外围件或防护要求（BOMGuard / 布局隔离）
+      placeholder: 例如：需板载 120Ω 终端电阻、ESD 防护二极管或靠近电源入口摆放
+    validations:
+      required: false

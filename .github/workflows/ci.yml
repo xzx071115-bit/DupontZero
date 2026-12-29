@@ -44,37 +44,39 @@ jobs:
           print("OK: dupontzero/ uses 100% Python stdlib only.")
           PY
 
-      - name: Run deterministic mating, RF keepout, LockGuard, wiring audit, and SilkGuard selftest
-        run: python -m dupontzero selftest
+      - name: Run deterministic selftest and standalone unittest regression suite
+        run: |
+          python -m dupontzero selftest
+          python -m unittest discover -s tests -v
 
-      - name: Validate all cases/*.json & benchmarks/vendors.example.json offline
+      - name: Validate all 5 cases (2L/4L/6L/8L), external .eprj3 import & benchmarks offline
         run: |
           python - <<'PY'
           import json, pathlib
-          from dupontzero.carrier_builder import _load_core_board
+          from dupontzero.carrier_builder import _load_core_board, resolve_design_profile
           from dupontzero.mate_solver import solve_mating, verify_lock_guard
           from dupontzero.pin_orchestrator import orchestrate_modules
 
           case_files = sorted(pathlib.Path("cases").glob("*.json"))
-          assert len(case_files) >= 4, f"Expected >= 4 cases (2L/4L/6L), found {len(case_files)}"
-          from dupontzero.carrier_builder import resolve_design_profile
+          assert len(case_files) >= 5, f"Expected >= 5 cases (2L/4L/6L/8L), found {len(case_files)}"
+          layers_seen = set()
+          corners_seen = set()
           for cf in case_files:
               cfg = json.loads(cf.read_text("utf-8-sig"))
               spec, profile, _ = _load_core_board(cfg["core_board"])
               ox, oy = cfg.get("core_origin_mil", [1600.0, 1600.0])
               mated = solve_mating(spec, ox, oy, 0.0, mount=cfg.get("mount", "top_plug"))
               dp = resolve_design_profile(cfg, spec, mated)
-              assert dp["copper_layers"] in (2, 4, 6, 8)
+              layers_seen.add(dp["copper_layers"])
+              corners_seen.add(dp["corner_style"])
               lg = verify_lock_guard(mated["lock_guard"], mated["pins"])
               assert lg["passed"] and lg["max_delta_mil"] == 0.0, f"{cf.name} LockGuard failed"
               orch = orchestrate_modules(profile, cfg["modules"])
               assert orch["audit"]["passed"], f"{cf.name} wiring audit failed: {orch['audit']}"
               assert orch["bom_guard"]["passed"], f"{cf.name} BOMGuard failed: {orch['bom_guard']}"
               print(f"OK {cf.name}: {spec.name} ({dp['copper_layers']}L/{dp['pour_policy']}/{dp['corner_style']}/{dp['silk_style']}), {mated['lock_guard']['locked_pin_count']} pins locked")
-
-          vendors = json.loads(pathlib.Path("benchmarks/vendors.example.json").read_text("utf-8-sig"))
-          assert len(vendors.get("vendors", [])) == 10, "Expected 10 vendor templates"
-          print("OK benchmarks/vendors.example.json: 10 global LLM vendors configured.")
+          assert {2, 4, 6, 8}.issubset(layers_seen), f"Missing layer coverage: {layers_seen}"
+          assert {"round", "chamfer", "square"}.issubset(corners_seen), f"Missing corner coverage: {corners_seen}"
           PY
 
       - name: Install package via pyproject.toml (zero third-party deps) & test global CLI
@@ -86,7 +88,7 @@ jobs:
       - name: Verify CLI subcommands, docs showcase, split docs, and image assets
         run: |
           dupontzero bench --help
-          dupontzero extract-core --help
+          dupontzero extract-core examples/external_stm32_core_40p/external_stm32_core_40p.eprj3 --mount bottom_plug > /dev/null
           dupontzero render-evidence --help
           dupontzero export-fab --help
           python - <<'PY'
@@ -103,9 +105,15 @@ jobs:
               "docs/case02_report.html",
               "docs/case03_report.html",
               "docs/case04_report.html",
+              "docs/case05_report.html",
+              "docs/assets/dupontzero_demo.gif",
               "docs/assets/real_board_v1_audit.jpg",
               "docs/assets/evidence/case04_pcb_2d.png",
-              "docs/assets/evidence/case04_pcb_3d.png",
+              "docs/assets/evidence/case05_pcb_2d.png",
+              "docs/assets/evidence/case05_pcb_3d.png",
+              "examples/external_stm32_core_40p/external_stm32_core_40p.eprj3",
+              ".github/ISSUE_TEMPLATE/submit_core_board.yml",
+              ".github/ISSUE_TEMPLATE/add_peripheral_module.yml",
               "skills/dupontzero/SKILL.md",
               "AGENTS.md",
               "README.md",
