@@ -59,7 +59,7 @@ def parse_epcb2_geometry(project_or_epcb2: Path) -> dict[str, Any]:
     pours: list[dict[str, Any]] = []
     holes: list[dict[str, Any]] = []
     silks: list[dict[str, Any]] = []
-    copper_layers: list[dict[str, Any]] = []
+    layer_states: dict[str, dict[str, Any]] = {}
 
     for raw_line in epcb2.read_text("utf-8-sig").splitlines():
         if "||" not in raw_line:
@@ -169,9 +169,10 @@ def parse_epcb2_geometry(project_or_epcb2: Path) -> dict[str, Any]:
                 "x": float(b.get("x", 0.0)),
                 "y": float(b.get("y", 0.0)),
                 "fontSize": float(b.get("fontSize") or 40),
+                "rotation": float(b.get("rotation") or 0.0),
             })
-        elif rtype == "LAYER_PHYS" and b:
-            copper_layers.append(b)
+        elif rtype == "LAYER" and b and rid:
+            layer_states[str(rid)] = b
 
     # Reconstruct absolute component pads
     parsed_comps = []
@@ -222,6 +223,18 @@ def parse_epcb2_geometry(project_or_epcb2: Path) -> dict[str, Any]:
         if b:
             bbox = b if bbox is None else (min(bbox[0], b[0]), min(bbox[1], b[1]), max(bbox[2], b[2]), max(bbox[3], b[3]))
 
+    enabled_copper_layers = [
+        b for b in layer_states.values()
+        if b.get("use") and str(b.get("layerType", "")).upper() in ("TOP", "BOTTOM", "SIGNAL", "PLANE")
+    ]
+    used_layer_ids = sorted({
+        int(t["layer"]) for t in tracks
+    } | {
+        int(p["layer"]) for p in pours
+    } | {
+        int(b["layerId"]) for b in enabled_copper_layers if b.get("layerId") is not None
+    })
+
     return {
         "epcb2": str(epcb2),
         "board_bbox_mil": list(bbox) if bbox else None,
@@ -233,7 +246,8 @@ def parse_epcb2_geometry(project_or_epcb2: Path) -> dict[str, Any]:
         "pours": pours,
         "holes": holes,
         "silks": silks,
-        "layer_phys_count": len(copper_layers),
+        "layer_phys_count": max(len(enabled_copper_layers), len(used_layer_ids), 2),
+        "copper_layer_ids": used_layer_ids or [1, 2],
     }
 
 
@@ -312,3 +326,114 @@ def extract_core_board_spec(
         pins=tuple(core_pins),
         holes_mil=rel_holes,
     )
+
+
+def compute_layout_metrics(geom: dict[str, Any], close_parallel_gap_mil: float = 24.0) -> dict[str, Any]:
+    """Compute real quantitative PCB SI/layout quality metrics directly from native .epcb2 geometry."""
+    MIL_TO_MM = 0.0254
+    bbox = geom.get("board_bbox_mil") or [0.0, 0.0, 0.0, 0.0]
+    bw_mm = round((bbox[2] - bbox[0]) * MIL_TO_MM, 2)
+    bh_mm = round((bbox[3] - bbox[1]) * MIL_TO_MM, 2)
+    area_mm2 = round(bw_mm * bh_mm, 1)
+
+    tracks = geom.get("tracks", [])
+    total_len_mil = 0.0
+    tracks_by_layer: dict[str, int] = {}
+    short_chamfers = 0
+    right_angles = 0
+
+    # Group tracks by (layer, net) to inspect corner geometry & compute total length
+    by_ln: dict[tuple[int, str], list[dict[str, Any]]] = {}
+    by_layer_segs: dict[int, list[dict[str, Any]]] = {}
+    for t in tracks:
+        dx = float(t["x2"]) - float(t["x1"])
+        dy = float(t["y2"]) - float(t["y1"])
+        seg_len = math.hypot(dx, dy)
+        total_len_mil += seg_len
+        lkey = f"L{t['layer']}"
+        tracks_by_layer[lkey] = tracks_by_layer.get(lkey, 0) + 1
+        rec = {**t, "dx": dx, "dy": dy, "len": seg_len}
+        by_ln.setdefault((int(t["layer"]), str(t["net"])), []).append(rec)
+        by_layer_segs.setdefault(int(t["layer"]), []).append(rec)
+        # Diagonal short chamfer (< 8 mil)
+        if abs(dx) > 0.5 and abs(dy) > 0.5 and seg_len < 8.0:
+            short_chamfers += 1
+
+    # Detect sharp 90-degree corners between connected same-net/same-layer segments
+    for segs in by_ln.values():
+        for i in range(len(segs)):
+            a = segs[i]
+            if a["len"] < 1.0:
+                continue
+            for j in range(i + 1, len(segs)):
+                b = segs[j]
+                if b["len"] < 1.0:
+                    continue
+                shared = (
+                    (math.hypot(a["x2"] - b["x1"], a["y2"] - b["y1"]) < 0.8)
+                    or (math.hypot(a["x1"] - b["x2"], a["y1"] - b["y2"]) < 0.8)
+                    or (math.hypot(a["x2"] - b["x2"], a["y2"] - b["y2"]) < 0.8)
+                    or (math.hypot(a["x1"] - b["x1"], a["y1"] - b["y1"]) < 0.8)
+                )
+                if not shared:
+                    continue
+                dot = abs((a["dx"] * b["dx"] + a["dy"] * b["dy"]) / (a["len"] * b["len"]))
+                if dot < 0.08:  # ~90 degree corner!
+                    right_angles += 1
+
+    # Compute close parallel crosstalk length (different nets, same layer, parallel axis, spacing < 3W = 24 mil)
+    close_parallel_mil = 0.0
+    for segs in by_layer_segs.values():
+        h_segs = [s for s in segs if abs(s["dy"]) < 0.5 and s["len"] >= 10.0]
+        v_segs = [s for s in segs if abs(s["dx"]) < 0.5 and s["len"] >= 10.0]
+        for i in range(len(h_segs)):
+            a = h_segs[i]
+            ax0, ax1 = min(a["x1"], a["x2"]), max(a["x1"], a["x2"])
+            for j in range(i + 1, len(h_segs)):
+                b = h_segs[j]
+                if a["net"] == b["net"]:
+                    continue
+                if abs(a["y1"] - b["y1"]) < close_parallel_gap_mil:
+                    bx0, bx1 = min(b["x1"], b["x2"]), max(b["x1"], b["x2"])
+                    ov = min(ax1, bx1) - max(ax0, bx0)
+                    if ov > 0:
+                        close_parallel_mil += ov
+        for i in range(len(v_segs)):
+            a = v_segs[i]
+            ay0, ay1 = min(a["y1"], a["y2"]), max(a["y1"], a["y2"])
+            for j in range(i + 1, len(v_segs)):
+                b = v_segs[j]
+                if a["net"] == b["net"]:
+                    continue
+                if abs(a["x1"] - b["x1"]) < close_parallel_gap_mil:
+                    by0, by1 = min(b["y1"], b["y2"]), max(b["y1"], b["y2"])
+                    ov = min(ay1, by1) - max(ay0, by0)
+                    if ov > 0:
+                        close_parallel_mil += ov
+
+    # Average decoupling capacitor distance to nearest peripheral power pad
+    comps = geom.get("components", [])
+    dec_dists_mil: list[float] = []
+    hdr_pwr_pads = [
+        p for c in comps if c["ref"].startswith("J")
+        for p in c.get("pads", []) if str(p.get("net", "")).upper() in ("3V3", "5V")
+    ]
+    for c in comps:
+        if c["ref"].startswith("C_DEC") and hdr_pwr_pads:
+            dmin = min(math.hypot(c["x_mil"] - p["x_mil"], c["y_mil"] - p["y_mil"]) for p in hdr_pwr_pads)
+            dec_dists_mil.append(dmin)
+
+    return {
+        "board_width_mm": bw_mm,
+        "board_height_mm": bh_mm,
+        "board_area_mm2": area_mm2,
+        "fits_jlc_100x100_free": bw_mm <= 100.0 and bh_mm <= 100.0,
+        "copper_layers": max(2, int(geom.get("layer_phys_count") or 2)),
+        "tracks_by_layer": tracks_by_layer,
+        "total_trace_length_mm": round(total_len_mil * MIL_TO_MM, 2),
+        "via_count": len(geom.get("vias", [])),
+        "right_angle_corners": right_angles,
+        "short_chamfers": short_chamfers,
+        "close_parallel_crosstalk_mm": round(close_parallel_mil * MIL_TO_MM, 2),
+        "avg_decoupling_dist_mm": round((sum(dec_dists_mil) / len(dec_dists_mil)) * MIL_TO_MM, 2) if dec_dists_mil else 0.0,
+    }

@@ -9,6 +9,8 @@ import sys
 from .carrier_builder import build_and_verify_case
 from .core_extractor import extract_core_board_spec
 from .eda_cli import doctor
+from .fab_exporter import export_and_verify_fab
+from .fab_exporter import run_selftest as fab_selftest
 from .mate_solver import run_selftest as mate_selftest
 from .mate_solver import solve_mating
 from .pin_orchestrator import run_selftest as pin_selftest
@@ -58,6 +60,13 @@ def main(argv: list[str] | None = None) -> int:
     p_ren.add_argument("--no-sch", action="store_true", help="Skip schematic sheet exports")
     p_ren.add_argument("--eda", default=None, help="Explicit path to lceda-pro.exe")
 
+    p_fab = sub.add_parser("export-fab", help="Export JLCPCB-ready Gerber.zip + PickAndPlace CPL + Official BOM and cross-verify soldermask/drills")
+    p_fab.add_argument("project", type=Path, help="Path to target .eprj3 file")
+    p_fab.add_argument("--out", type=Path, default=Path("work/fab"), help="Output directory for fabrication files")
+    p_fab.add_argument("--prefix", default=None, help="Filename prefix (defaults to project stem)")
+    p_fab.add_argument("--layers", type=int, default=None, help="Expected copper layer count (2/4/6/8)")
+    p_fab.add_argument("--eda", default=None, help="Explicit path to lceda-pro.exe")
+
     args = parser.parse_args(argv)
     if args.cmd == "doctor":
         print(json.dumps(doctor(args.eda), ensure_ascii=False, indent=2))
@@ -67,6 +76,7 @@ def main(argv: list[str] | None = None) -> int:
             "mate_solver": mate_selftest(),
             "pin_orchestrator": pin_selftest(),
             "true_gate": gate_selftest(),
+            "fab_exporter": fab_selftest(),
         }
         print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0
@@ -119,6 +129,16 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0 if res["exported"] else 2
+    if args.cmd == "export-fab":
+        res = export_and_verify_fab(
+            args.project,
+            args.out,
+            prefix=args.prefix,
+            expected_copper_layers=args.layers,
+            eda_exe=args.eda,
+        )
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0 if res["fab_audit"]["passed"] else 2
     return 1
 
 

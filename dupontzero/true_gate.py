@@ -130,8 +130,9 @@ for (const b of (await eda.pcb_PrimitivePour.getAll()) || []) {
   pours.push({ id: b.getState_PrimitiveId(), net: b.getState_Net(), layer: b.getState_Layer(), fillCount: fills.length, fills });
 }
 
-// 2b. Detailed native PCB DRC (note: distances are in 10-mil units; Python calibrates *10 -> mil)
+// 2b. Detailed native PCB DRC + strict boolean check (double-lock so schema drift can NEVER false-pass!)
 const drcRaw = await eda.pcb_Drc.checkDetailed({ includeGroups: true });
+const drcStrictBool = await eda.pcb_Drc.check(true, false, false);
 
 // 2c. Complete Ratline protocol: start engine -> poll active -> wait -> paginate cursor
 const ratStart = await eda.pcb_Document.startCalculatingRatline();
@@ -223,6 +224,7 @@ return {
   pcbEnetLen: pcbEnet.length,
   pours,
   drcRaw,
+  drcStrictBool: Boolean(drcStrictBool),
   ratlineCount: ratlines.length,
   ratlinesSample: ratlines.slice(0, 20),
   components: comps,
@@ -454,19 +456,27 @@ def analyze_geometry_dfm(
 
 
 def _extract_drc_items(drc_raw: Any) -> list[dict[str, Any]]:
-    """Flatten JLCEDA pcb_Drc.checkDetailed output and calibrate 10-mil distance units -> mil."""
+    """Flatten JLCEDA pcb_Drc.checkDetailed output (real 'violations' schema + legacy fallbacks) and calibrate 10-mil -> mil."""
     raw_items: list[dict[str, Any]] = []
     if isinstance(drc_raw, list):
         raw_items = drc_raw
     elif isinstance(drc_raw, dict):
-        if isinstance(drc_raw.get("list"), list):
+        if isinstance(drc_raw.get("violations"), list):
+            raw_items = drc_raw["violations"]
+        elif isinstance(drc_raw.get("list"), list):
             raw_items = drc_raw["list"]
         elif isinstance(drc_raw.get("items"), list):
             raw_items = drc_raw["items"]
         elif isinstance(drc_raw.get("groups"), list):
             for grp in drc_raw["groups"]:
-                for sub in grp.get("items", []) if isinstance(grp, dict) else []:
-                    raw_items.append(sub)
+                if isinstance(grp, dict):
+                    for key in ("violations", "items", "list"):
+                        if isinstance(grp.get(key), list):
+                            raw_items.extend(grp[key])
+                            break
+        # Fail-closed guard: if EDA reported failed state or non-zero totalCount with empty list, still surface an error!
+        if not raw_items and (drc_raw.get("state") == "failed" or int(drc_raw.get("totalCount") or 0) > 0):
+            raw_items = [{"errorType": "DRC_FAILED_UNPARSED", "state": drc_raw.get("state"), "totalCount": drc_raw.get("totalCount")}]
     calibrated = []
     for it in raw_items:
         if not isinstance(it, dict):
@@ -527,7 +537,12 @@ def run_true_gate(
 
     # 3. Compare Session A post-rebuild pours vs Session B freshly reopened pours
     reopen_copper_consistent = rebuild_res["after"] == audit_res["pours"]
-    drc_items = _extract_drc_items(audit_res["drcRaw"])
+    drc_raw = audit_res["drcRaw"]
+    drc_items = _extract_drc_items(drc_raw)
+    drc_strict_bool = bool(audit_res.get("drcStrictBool", False))
+    drc_reported_total = int(drc_raw.get("totalCount") or 0) if isinstance(drc_raw, dict) else len(drc_items)
+    drc_total_count = max(len(drc_items), drc_reported_total)
+    drc_passed = drc_strict_bool and drc_total_count == 0 and (not isinstance(drc_raw, dict) or drc_raw.get("state") != "failed")
     dfm = analyze_geometry_dfm(
         audit_res["pads"],
         audit_res["vias"],
@@ -575,8 +590,9 @@ def run_true_gate(
         and sch_passed
         and bom_ok
         and reopen_copper_consistent
+        and len(audit_res["pours"]) >= 1
         and audit_res["ratlineCount"] == 0
-        and len(drc_items) == 0
+        and drc_passed
         and dfm["hole_to_hole_violation_count"] == 0
         and len(dfm["diff_pair_asymmetry"]) == 0
         and dfm["rf_keepout_violation_count"] == 0
@@ -603,7 +619,9 @@ def run_true_gate(
             "pour_count": len(audit_res["pours"]),
             "ratline_count_paginated": audit_res["ratlineCount"],
             "ratlines_sample": audit_res["ratlinesSample"],
-            "pcb_drc_count": len(drc_items),
+            "pcb_drc_strict_passed": drc_strict_bool,
+            "pcb_drc_state": drc_raw.get("state") if isinstance(drc_raw, dict) else ("passed" if drc_total_count == 0 else "failed"),
+            "pcb_drc_count": drc_total_count,
             "pcb_drc_sample": drc_items[:15],
             "dfm_geometry": dfm,
             "lock_guard": lock_result,
@@ -643,8 +661,11 @@ def run_selftest() -> dict[str, Any]:
     assert dfm["silk_to_silk_overlap_count"] == 1
     assert dfm["silk_inverted_count"] == 1
 
-    cal = _extract_drc_items([{"minDistance": 0.3934, "clearance": 0.40157}])
-    assert cal[0]["minDistance_mil_calibrated"] == 3.934 and cal[0]["clearance_mil_calibrated"] == 4.016
+    # Verify real JLCEDA Pro checkDetailed({state, totalCount, violations}) schema AND fail-closed guard!
+    cal = _extract_drc_items({"state": "failed", "totalCount": 1, "violations": [{"minDistance": 0.3934, "clearance": 0.40157, "errorType": "Safe Spacing"}]})
+    assert len(cal) == 1 and cal[0]["minDistance_mil_calibrated"] == 3.934 and cal[0]["clearance_mil_calibrated"] == 4.016
+    fail_closed = _extract_drc_items({"state": "failed", "totalCount": 3, "violations": []})
+    assert len(fail_closed) == 1 and fail_closed[0]["errorType"] == "DRC_FAILED_UNPARSED"
 
     return {
         "selftest": "PASSED",
