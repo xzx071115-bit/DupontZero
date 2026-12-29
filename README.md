@@ -2,146 +2,111 @@
 
 [![DupontZero CI](https://github.com/xzx071115-bit/DupontZero/actions/workflows/ci.yml/badge.svg)](https://github.com/xzx071115-bit/DupontZero/actions/workflows/ci.yml)
 [![Python 3.10+ Stdlib Only](https://img.shields.io/badge/Python-3.10%2B%20Stdlib%20Only-green.svg)](pyproject.toml)
-[![Release v0.2.0](https://img.shields.io/badge/Release-v0.2.0-blue.svg)](https://github.com/xzx071115-bit/DupontZero/releases)
+[![Release v0.3.0](https://img.shields.io/badge/Release-v0.3.0-blue.svg)](https://github.com/xzx071115-bit/DupontZero/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> **告别杜邦线掉线、底插镜像反接烧板、多层板表层乱灌铜导致的绿油介质退化与“0 DRC 却糊成白点/绿油盖盘”的实板惨案。**  
-> 基于 **嘉立创EDA专业版**（`.eprj3` + 后台无头 CLI）的 **2 / 4 / 6 / 8 层自适应核心板扩展底板 Agent**：排母 `0.000 mil` 几何指纹锁、物理优先自适应叠层/铺铜/板角/丝印、双锁严格 DRC、双会话重开验铜与 **FabGuard 实产 Gerber/CPL/官方 BOM 交叉签核**。
+> **说一句自然语言，把“核心板 + 散落杜邦线外设”直接变成可投板扩展底板（2/4/6/8 层自适应）——防插反烧板、防表层乱灌铜、防假通过、直出已核验 Gerber/CPL 制造包。**
 
-`#嘉立创EDA AI生态热身赛` · **AI Agent 赛道** · [🌐 在线交互展台](https://xzx071115-bit.github.io/DupontZero/) · [📦 v0.2.0 成品与 Gerber 交付包](https://github.com/xzx071115-bit/DupontZero/releases) · [🛠 3 步 DIY 上手](docs/DIY_GUIDE.md) · [📋 立项目标验收表](docs/ACCEPTANCE.md)
+`#嘉立创EDA AI生态热身赛` · **AI Agent 赛道** · [🌐 在线交互展台](https://xzx071115-bit.github.io/DupontZero/) · [📦 v0.3.0 成品与 Gerber 交付包](https://github.com/xzx071115-bit/DupontZero/releases) · [🛠 外部核心板与 3 步 DIY](docs/DIY_GUIDE.md) · [📋 立项目标验收表](docs/ACCEPTANCE.md)
 
-<table>
-  <tr>
-    <td align="center" width="33.3%">
-      <img src="docs/assets/evidence/case01_pcb_2d.png" alt="Case 01 STM32 4层自适应底板 2D" width="100%" /><br/>
-      <b>Case 01 · STM32 4层自适应底板</b><br/>
-      <sub>65.4×75.7 mm (-28%面积) · 平滑圆角 · 40P 网格丝印 · 0 串扰 0 严格 DRC</sub>
-    </td>
-    <td align="center" width="33.3%">
-      <img src="docs/assets/evidence/case03_pcb_2d.png" alt="Case 03 ESP32-S3 4层底板 2D" width="100%" /><br/>
-      <b>Case 03 · ESP32-S3 4层 RF 底板</b><br/>
-      <sub>71.3×91.4 mm · 北侧 4 层 RF 全净空 · 44P 网格丝印 · 阻焊开窗 100%</sub>
-    </td>
-    <td align="center" width="33.3%">
-      <img src="docs/assets/evidence/case04_pcb_2d.png" alt="Case 04 ESP32-S3 6层高密度底板 2D" width="100%" /><br/>
-      <b>Case 04 · ESP32-S3 6层 5模块底板</b><br/>
-      <sub>70.8×91.4 mm · <code>L16/L17</code> 内层信号分流 · 19 份 Gerber 全过</sub>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/assets/dupontzero_demo.gif" alt="DupontZero 17秒全流程演示：自然语言 Agent 规划 -> 4/6/8层实跑 -> 紫板 SilkGuard 与 FabGuard 闭环" width="100%" />
+</p>
 
-> **10 秒零安装体验**：无需安装嘉立创EDA 或 Python，直接访问 [在线交互展台](https://xzx071115-bit.github.io/DupontZero/)（或下载本仓库双击本地 [`docs/index.html`](docs/index.html)，**零外部 CDN、全离线秒开**），即可实时切换 **2/4/6/8 层叠层、铺铜策略（`planes_only / solid`）、板角（圆角/倒角/直角）与丝印模式**，模拟底插镜像反接烧板，并打开 4 块实跑板卡的 **同尺前后对比 & 多层铜皮交互工作台**！
+> **10 秒零安装体验**：无需安装嘉立创EDA 或 Python，直接访问 [在线交互展台](https://xzx071115-bit.github.io/DupontZero/)（或下载仓库双击本地 [`docs/index.html`](docs/index.html)，**零外部 CDN、全离线秒开**），即可在线切换 **2/4/6/8 层叠层、铺铜策略（`planes_only/solid`）、板角（圆角/倒角/直角）与底插镜像**，并打开全部 5 块实跑板卡的 **同尺前后对比 & 多层铜皮交互工作台**。
 
 ---
 
-## 1. 为什么做“物理优先自适应闭环”，而不是固定模板画板？
+## 1. AI Agent 在哪？怎么用自然语言干活？
 
-在真实硬核硬件开发里，把同一种“圆角 + 表层满灌铜 + 网格丝印框”硬套到所有板子上是**反工程**的：
-- **多层板表层乱灌铜 + 绿油覆盖**：4/6/8 层板已有独立完整内电层，外层盲目灌大面积碎铜会产生死铜天线效应、阻焊绿油（$\varepsilon_r \approx 3.3\text{–}3.8$）介质电容加载及 0603 焊盘立碑；而 2 层板却必须保留表底 `solid` GND 保证回流。
-- **板角不能一刀切**：独立手持/桌面底板适合平滑圆角（`round`），工业治具适合 45° 倒角（`chamfer`），V-Cut 拼板与滑轨插卡必须允许切回 90° 直角（`square`）。
-- **原生 DRC 仍存在盲区与字段陷阱**：我们在实测中发现 JLCEDA Pro `pcb_Drc.checkDetailed()` 真实返回键为 `violations / state / totalCount`（仅读 `.list` 会静默“假通过”！），且原生 DRC 不核验导出 Gerber 中的阻焊开窗与钢网是否漏开。
-
-DupontZero v0.2 用 **确定性几何/电气引擎 + 物理自适应策略 + 避碰多通道路由器 + 双锁严格 DRC + FabGuard RS-274X Gerber 签核** 构成真正可投板闭环：
-
-```mermaid
-flowchart LR
-    A["输入: 核心板 / 外部 .eprj3<br/>+ 外设 case.json (2/4/6/8L)"] --> B["MateSolver & BoardProfile<br/>顶/底 X 镜像 0.00 mil + 指纹锁<br/>自适应 pour_policy / corner / silk"]
-    B --> C["PinOrchestrator & BOMGuard<br/>避保留脚 / UART交叉 / 5V隔离<br/>100% 嘉立创基础库 + 2x 耐压降额"]
-    C --> D["CarrierBuilder (AABB 避碰路由)<br/>双页原理图 / 2-8L 内层分流<br/>精确排针中缝直穿 / 0 串扰"]
-    D --> E["TrueGate (双锁严格 DRC + 重开验铜)<br/>checkDetailed.violations + check()===true<br/>分页飞线 / RF 0闯入 / SilkGuard S1-S6"]
-    E --> F["FabGuard 实产制造包交叉签核<br/>导出真实 Gerber.zip + CPL + 官方BOM<br/>RS-274X GTS/GBS 100%开窗 + DRL对账"]
-    F -->|"任意违规或漂移 >0.1mil"| G["立即阻断 + 自动回滚"]
-    G -.-> D
-    F -->|"全项 0 错通过"| H["一键可投板交付包<br/>.eprj3 + Gerber/CPL/BOM<br/>2D/3D图 + 同尺对比离线工作台"]
-```
+DupontZero 不是“纯脚本画板工具”，而是采用 **「LLM 认知规划 + 确定性引擎零幻觉签核」** 的双层 AI Agent 架构：
+- **AI Agent（LLM + [SKILL.md](skills/dupontzero/SKILL.md) + [AGENTS.md](AGENTS.md)）负责**：听懂用户自然语言硬件需求 → 自动选择核心板与外设接口 → 依据物理规则决定层数、铺铜策略与板角工艺 → 遇到 `TrueGate` / `LockGuard` / `FabGuard` 阻断时分析原因并自动回滚修复。
+- **确定性 Python 引擎（零第三方依赖）负责**：把所有大模型容易产生幻觉的硬环节彻底锁死——顶/底插 X 轴刚体镜像（`0.000 mil`）、母座指纹锁防漂移、双锁原生严格 DRC、双会话重开验铜、RS-274X 阻焊开窗核验。
 
 <details>
-<summary>展开查看源码模块速查表（纯 Python 3.10+ 标准库，零第三方依赖）</summary>
+<summary>💬 展开查看端到端自然语言 Agent 执行实录（自然语言 → 抓出底层排母翻层与漂移缺陷 → 自动修复通过）</summary>
 
-| 模块 | 路径 | 核心职责 |
-|---|---|---|
-| **CLI 底座** | `dupontzero/eda_cli.py` | 自动发现 `lceda-pro.exe`、私有副本管理、无头会话重连、`format validate --lenient true` |
-| **外部解析 & 量化指标** | `dupontzero/core_extractor.py` | 纯离线解析 `.eprj3`/`.epcb2` 真实多层铜皮、排针坐标与 SI 量化指标（板面积、走线总长、近距 `<3W` 串扰、直角数、去耦距离） |
-| **对插与指纹锁** | `dupontzero/mate_solver.py` | 顶/底刚体 X 轴镜像、USB 走廊与 RF 天线全层净空、排母 SHA-256 几何指纹锁 |
-| **去杜邦线编排 & BOMGuard** | `dupontzero/pin_orchestrator.py` | 避开 Boot/SWD/Strapping/PSRAM、UART 自动交叉、100% 嘉立创基础库与耐压降额审计 |
-| **自适应 2–8L 成板引擎** | `dupontzero/carrier_builder.py` | 双页原理图、2/4/6/8 层叠层与 `L16/L17/L19` 内信号分流、AABB 椭圆焊盘避碰 + 排针中缝直穿路由、自适应 `round/chamfer/square` 与 `planes_only/solid` |
-| **双锁重开级门禁** | `dupontzero/true_gate.py` | 双会话重开验铜、双锁原生严格 DRC（`violations` + `check(true,false,false)`）、分页飞线、BOM 实板 C 号对账、`SilkGuard S1–S6` |
-| **实产制造包签核** | `dupontzero/fab_exporter.py` | 无头导出真实 `Gerber.zip` + `PickAndPlace.csv` + `BOM_JLC.csv`，解析 RS-274X（含 `G36/G37`）与 Excellon 核验 100% 阻焊/钢网开窗与钻孔对账 |
-| **原生证据导图 & 同尺工作台** | `dupontzero/render_evidence.py` · `report_html.py` · `vendor_bench.py` | 原生 2D/3D/原理图 PNG 导出、单文件离线同尺前后对比与 N 层切换工作台（零 CDN）、跨 10 家模型评测台 |
+```text
+👤 用户（自然语言）：
+   “帮我把 STM32F103C8T6 核心板做成一块能 V-Cut 拼板的 8 层工业底插扩展底板，
+    接 OLED、MPU6050、蓝牙串口、TB6612 电机驱动和 NTC 温度采集，
+    别在表层乱灌碎铜影响性能，导出能直接发嘉立创的 Gerber 并帮我检查别漏开阻焊。”
+
+🤖 AI Agent（自动加载 skills/dupontzero/SKILL.md 与 AGENTS.md）：
+   [思考与规划]
+   1. 识别核心板 STM32F103C8T6_Core_40P，姿态 mount="bottom_plug"（必须执行 X 轴刚体镜像并将排母座翻转至 BottomLayer）；
+   2. 识别 V-Cut 拼板要求 → corner_style="square" (R=0)；拒绝表层碎铜 → pour_policy="planes_only"；
+   3. 8 层叠层规划 → L1(Top) / L15(GND) / L16(InSig1) / L17(GND) / L18(3V3) / L19(InSig2) / L20(GND) / L2(Bot)；
+   4. 生成 cases/case05_8layer_vcut_carrier.json → 调用 dupontzero run-case 执行无头建板与签核。
+
+🛡️ 自动门禁与异常自愈回环（真实发生于 v0.3 开发实测）：
+   - LockGuard 首轮拦截：检测到 40 根底插排母焊盘坐标已镜像，但排母封装仍停留在 TopLayer（LAYER_FLIP × 40）→ 门禁阻断！
+   - AI Agent 定位根因：修改 placeExactHeader() 在底插模式下先将排母切至 layer=2 (BottomLayer) 再做双遍坐标对齐，并修复 true_gate.py 按器件层判定底插面。
+   - 重跑签核全部通过：
+     ✅ 8 层实铜重开一致（4 完整内平面）｜ 严格双锁 DRC = 0 ｜ 分页飞线 = 0 ｜ 近距串扰 = 0.0 mm
+     ✅ LockGuard = 0.000 mil (40 针全在 BottomLayer，PIN1/VBAT 自动镜像至右侧)
+     ✅ FabGuard = PASS（21 份 Gerber 含 .G1..G6，GTS/GBS 阻焊开窗 100.0%，114+4=118 钻孔一致，64.9×80.0 mm）
+```
 
 </details>
 
----
-
-## 2. 安装与运行模式（跨平台离线 vs Windows 无头完整签核）
-
-DupontZero **零第三方 Python 依赖**（`pyproject.toml` 中 `dependencies = []`），支持 `pip install --no-deps -e .` 安装全局 `dupontzero` 命令：
-
-```bash
-git clone https://github.com/xzx071115-bit/DupontZero.git
-cd DupontZero
-pip install --no-deps -e .
+```mermaid
+flowchart LR
+    U["用户一句自然语言需求<br/>或外部核心板 .eprj3"] --> A["AI Agent (LLM + SKILL.md)<br/>需求拆解 / 外设规划 / 自适应物理策略"]
+    A --> B["MateSolver & BOMGuard<br/>顶/底 X 镜像 0.00 mil + 指纹锁<br/>100% 嘉立创基础库 + 2x 耐压降额"]
+    B --> C["CarrierBuilder (2/4/6/8L)<br/>双页原理图 / 内层分流 / 中缝直穿<br/>planes_only 防表层绿油介质耦合"]
+    C --> D["TrueGate (双锁严格 DRC)<br/>checkDetailed.violations + check()===true<br/>双会话重开验铜 / SilkGuard S1-S6"]
+    D --> E["FabGuard (RS-274X / DRL)<br/>真实 Gerber.zip + CPL + 官方 BOM<br/>GTS/GBS 阻焊 100% 开窗 + 钻孔对账"]
+    E -->|"漂移 / DRC / 盖油违规"| F["阻断 + Agent 定位回滚修复"]
+    F -.-> A
+    E -->|"全项 0 错通过"| G["可投板交付包<br/>.eprj3 + Gerber/CPL/BOM<br/>2D/3D图 + 同尺对比离线工作台"]
 ```
 
-| 运行模式 | 支持平台 | 是否需要嘉立创EDA | 立即可用命令与能力 |
-|---|---|---|---|
-| **离线轻量模式** | **Windows / macOS / Linux** | **不需要** | `dupontzero selftest`（全套几何/电气/RF/SilkGuard/双锁 DRC/FabGuard 阻焊盖盘离线自检）、`dupontzero extract-core <板子.eprj3>`、双击本地 [`docs/index.html`](docs/index.html) 体验物理自适应沙盒与 4 块板卡的同尺对比工作台 |
-| **完整无头签核模式** | Windows 10/11 x64 | 需要 **嘉立创EDA专业版**（已实测 `4.1.128`） | `dupontzero doctor`、`dupontzero run-case ...`（真成板 + 双锁 DRC + 双会话验铜 + Gerber/CPL 导出校验 + 离线工作台）、`dupontzero export-fab`、`dupontzero true-gate`、`dupontzero render-evidence` |
-
 ---
 
-## 3. 4 个实跑测试案例对比（覆盖 2L / 4L / 6L 与全部自适应策略）
+## 2. 5 个本机实跑案例（2L / 4L / 6L / 8L · 圆角 / 倒角 / 拼板直角 · 顶插 / 底插镜像全覆盖）
 
-> 所有案例均在本机 `JLCEDA Pro 4.1.128` 真实建板并跑通双锁严格 DRC + 双会话重开验铜 + **FabGuard Gerber/CPL 制造包交叉校验**，**无任何预设结果**。未安装 EDA 的评审可直接下载 [Releases v0.2.0](https://github.com/xzx071115-bit/DupontZero/releases) 压缩包核验全部 `.eprj3`、`Gerber_*.zip`、`PickAndPlace_*.csv` 与离线工作台。
+> 全部 5 个案例均在本机 **嘉立创EDA专业版 `4.1.128`** 真实建板、双锁严格 DRC 签核并导出真实 `Gerber_*.zip` + `PickAndPlace_*.csv` + `BOM_JLC_*.csv`，**宣传的每一项层数、板角、铺铜与镜像能力均有实跑工程证据**。未安装 EDA 的评审可在 [Releases v0.3.0](https://github.com/xzx071115-bit/DupontZero/releases) 下载完整压缩包核验。
 
-| 案例 | 自适应物理策略 | 外形尺寸 & 面积 | 走线总长 & `<3W` 串扰 | 严格 DRC / 飞线 / 丝印 | FabGuard 制造包实测 | 同尺对比工作台 |
+| 案例 | 自适应物理策略 & 姿态 | GKO 尺寸 & 面积 | 走线层 & `<3W` 串扰 | 双锁严格 DRC / 飞线 / 丝印 | FabGuard 实产制造包 | 同尺对比工作台 |
 |---|---|---|---|---|---|---|
-| **Case 01 · STM32 4层** | `4L · planes_only · round · grid` | `65.43 × 75.69 mm` (`4952 mm²`, **-28.0%**) | `377.4 mm` · **`0.0 mm` 串扰** | `0 (strict)` / `0` / `0` 违规 | 17 文件 · 阻焊 **100%** (128/128) · 钢网 **100%** · 105 孔 | [在线打开](https://xzx071115-bit.github.io/DupontZero/case01_report.html) |
-| **Case 02 · 2层回滚基准** | `2L · solid · chamfer · minimal` | `63.50 × 75.69 mm` (`4806 mm²`) | `643.1 mm` · **`0.0 mm` 串扰** | `0 (strict)` · **+5mil 漂移自动回滚 `0.0`** | 15 文件 · 阻焊 **100%** (110/110) · 钢网 **100%** · 89 孔 | [在线打开](https://xzx071115-bit.github.io/DupontZero/case02_report.html) |
-| **Case 03 · ESP32-S3 4层** | `4L · planes_only · round · grid` | `71.27 × 91.44 mm` (`6517 mm²`, **-25.0%**) | `509.6 mm` · **`0.0 mm` 串扰** | `0 (strict)` · **RF 4层 0 闯入** | 17 文件 · 阻焊 **100%** (138/138) · 钢网 **100%** · 111 孔 | [在线打开](https://xzx071115-bit.github.io/DupontZero/case03_report.html) |
-| **Case 04 · ESP32-S3 6层** | `6L · planes_only · round · grid` | `70.76 × 91.44 mm` (`6470 mm²`, **-25.5%**) | `483.1 mm` (`L16/L17` 内信号) · **`0.0 mm` 串扰** | `0 (strict)` · **RF 6层 0 闯入** | **19 文件 (G1..G4)** · 阻焊 **100%** (148/148) · 钢网 **100%** · 119 孔 | [在线打开](https://xzx071115-bit.github.io/DupontZero/case04_report.html) |
-
-复现命令示例（全系均支持 `≤100×100 mm` 嘉立创免费/特价打样）：
-```powershell
-dupontzero run-case case01_stm32_carrier --html docs/case01_report.html
-dupontzero run-case case02_fault_injection --html docs/case02_report.html
-dupontzero run-case case03_esp32s3_dock --html docs/case03_report.html
-dupontzero run-case case04_6layer_dense_carrier --html docs/case04_report.html
-# 也可对任意已有 .eprj3 单独导出并交叉核验 Gerber / CPL / 官方 BOM：
-dupontzero export-fab path/to/project.eprj3 --out work/fab --layers 6
-```
+| **Case 01 · STM32 4层** | `4L · planes_only · round · grid · 顶插` | `65.43 × 75.69 mm` (**-28.0%**) | `L1/L2` · `377.4 mm` · **`0.0 mm`** | `0 (strict)` / `0` / `0` 错 | 17 文件 · 阻焊 **100%** · 105 孔 | [在线打开](https://xzx071115-bit.github.io/DupontZero/case01_report.html) |
+| **Case 02 · 2层回滚基准** | `2L · solid · chamfer · minimal · 顶插` | `63.50 × 75.69 mm` | `L1/L2` · `643.1 mm` · **`0.0 mm`** | `0 (strict)` · **+5mil 漂移回滚 `0.0`** | 15 文件 · 阻焊 **100%** · 89 孔 | [在线打开](https://xzx071115-bit.github.io/DupontZero/case02_report.html) |
+| **Case 03 · ESP32-S3 4层** | `4L · planes_only · round · grid · 顶插` | `71.27 × 91.44 mm` (**-25.0%**) | `L1/L2` · `509.6 mm` · **`0.0 mm`** | `0 (strict)` · **RF 4层 0 闯入** | 17 文件 · 阻焊 **100%** · 111 孔 | [在线打开](https://xzx071115-bit.github.io/DupontZero/case03_report.html) |
+| **Case 04 · ESP32-S3 6层** | `6L · planes_only · round · grid · 顶插` | `70.76 × 91.44 mm` (**-25.5%**) | `L1/L16/L17/L2` · `483.1 mm` · **`0.0 mm`** | `0 (strict)` · **RF 6层 0 闯入** | **19 文件 (G1..G4)** · 阻焊 **100%** · 119 孔 | [在线打开](https://xzx071115-bit.github.io/DupontZero/case04_report.html) |
+| **Case 05 · STM32 8层底插** | `8L · planes_only · square(90°) · grid · 底插镜像` | `64.92 × 80.01 mm` | `L1/L16/L19/L2` · `522.7 mm` · **`0.0 mm`** | `0 (strict)` · **底插排母 `0.0 mil`** | **21 文件 (G1..G6)** · 阻焊 **100%** · 118 孔 | [在线打开](https://xzx071115-bit.github.io/DupontZero/case05_report.html) |
 
 <details>
-<summary>展开查看原生导出的双页原理图、3D 实体与 6 层编辑器证据图（JLCEDA Pro 4.1.128）</summary>
+<summary>🏛️ 展开查看全部 4L / 6L / 8L 原生 2D / 3D / 编辑器与双页原理图高清证据图</summary>
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/evidence/case01_pcb_3d.png" alt="Case 01 3D 渲染" width="100%" /><br/>
-      <b>Case 01 · STM32 4层 3D 实体渲染（平滑圆角 + 40P 网格丝印）</b>
+      <img src="docs/assets/evidence/case01_pcb_2d.png" alt="Case 01 STM32 4层 2D" width="100%" /><br/>
+      <b>Case 01 · STM32 4层（平滑圆角 + 40P 网格丝印）</b>
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/evidence/case04_pcb_3d.png" alt="Case 04 6层 3D 渲染" width="100%" /><br/>
-      <b>Case 04 · ESP32-S3 6层 5模块 3D 实体渲染</b>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/assets/evidence/case01_pcb_editor.png" alt="Case 01 PCB 编辑器" width="100%" /><br/>
-      <b>Case 01 · 编辑器视图（45° 避碰走线 + 排针中缝直穿）</b>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/assets/evidence/case04_pcb_editor.png" alt="Case 04 6层 PCB 编辑器" width="100%" /><br/>
-      <b>Case 04 · 6层编辑器视图（北侧黑色 RF 全层挖空 + L16/L17 内层走线）</b>
+      <img src="docs/assets/evidence/case03_pcb_2d.png" alt="Case 03 ESP32-S3 4层 2D" width="100%" /><br/>
+      <b>Case 03 · ESP32-S3 4层（北侧 RF 4层全净空 + 中缝直穿）</b>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/assets/evidence/case01_sch_p1.png" alt="原理图 P1" width="100%" /><br/>
-      <b>双页原理图 P1：核心板排母、显式 NC 与实查极性电源指示</b>
+      <img src="docs/assets/evidence/case04_pcb_2d.png" alt="Case 04 ESP32-S3 6层 2D" width="100%" /><br/>
+      <b>Case 04 · ESP32-S3 6层 5模块（L16/L17 内层走线）</b>
     </td>
     <td align="center" width="50%">
-      <img src="docs/assets/evidence/case01_sch_p2.png" alt="原理图 P2" width="100%" /><br/>
+      <img src="docs/assets/evidence/case05_pcb_3d.png" alt="Case 05 STM32 8层底插 3D" width="100%" /><br/>
+      <b>Case 05 · STM32 8层底插（90° V-Cut 直角 + 排母物理翻底层）</b>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/evidence/case01_sch_p1.png" alt="双页原理图 P1" width="100%" /><br/>
+      <b>双页原理图 P1：核心板排母、显式 NC 与实查极性供电指示</b>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/evidence/case01_sch_p2.png" alt="双页原理图 P2" width="100%" /><br/>
       <b>双页原理图 P2：外设接口、每模块就近 100nF 去耦与 I2C 上拉</b>
     </td>
   </tr>
@@ -151,29 +116,58 @@ dupontzero export-fab path/to/project.eprj3 --out work/fab --layers 6
 
 ---
 
-## 4. 3 步自定义你的扩展底板（DIY 上手）
+## 3. 安装、离线复现与外部任意 `.eprj3` 核心板导入
 
-详细配置表与环境变量说明见 [docs/DIY_GUIDE.md](docs/DIY_GUIDE.md)：
+DupontZero **100% 纯 Python 3.10+ 标准库、零第三方依赖**（CI 内置 AST 审计 + 12 项独立单元测试）：
 
-```json
-{
-  "case_id": "my_6l_robot_carrier",
-  "core_board": "ESP32S3_DevKitC1_44P",
-  "layers": 6,
-  "corner_style": "round",
-  "corner_radius_mil": 120,
-  "pour_policy": "auto",
-  "silk_style": "adaptive",
-  "mount": "top_plug",
-  "modules": [
-    { "ref": "J_OLED",  "name": "OLED_096", "type": "I2C",       "domain": "3V3", "current_3v3_ma": 25 },
-    { "ref": "J_UART",  "name": "GPS_UART", "type": "UART",      "domain": "3V3", "current_3v3_ma": 35 },
-    { "ref": "J_MOTOR", "name": "TB6612_A", "type": "PWM_MOTOR", "domain": "3V3", "current_3v3_ma": 10 },
-    { "ref": "J_ADC",   "name": "BAT_DIV",  "type": "ADC",       "domain": "3V3", "current_3v3_ma": 2 }
-  ]
-}
+```bash
+git clone https://github.com/xzx071115-bit/DupontZero.git
+cd DupontZero
+pip install --no-deps -e .
 ```
-> 只需执行 `dupontzero run-case my_board.json --html work/my_report.html`（或加 `--core-eprj3 your_core.eprj3` 适配任意外部核心板），即可一键产出 `.eprj3` + `Gerber.zip` + `PickAndPlace.csv` + `BOM_JLC.csv` + 同尺对比离线工作台！
+
+| 运行模式 | 支持平台 | 是否需要嘉立创EDA | 立即可用命令 |
+|---|---|---|---|
+| **离线轻量模式** | **Windows / macOS / Linux** | **不需要** | `dupontzero selftest`、`python -m unittest discover -s tests -v`、`dupontzero extract-core examples/external_stm32_core_40p/external_stm32_core_40p.eprj3 --mount bottom_plug`、双击 [`docs/index.html`](docs/index.html) |
+| **完整无头签核模式** | Windows 10/11 x64 | 需要 **嘉立创EDA专业版**（实测 `4.1.128`） | `dupontzero doctor`、`dupontzero run-case case05_8layer_vcut_carrier --html docs/case05_report.html`、`dupontzero export-fab`、`dupontzero render-evidence` |
+
+### 打破“写死模板”：直接导入任意第三方 `.eprj3` 核心板
+
+仓库内置了可直接复现的外部工程样例 [`examples/external_stm32_core_40p/`](examples/external_stm32_core_40p/)（也可替换为立创梁山派、RP2040/Pico 等任意外部 `.eprj3`）：
+
+```powershell
+# ① 纯离线 5ms 提取外部核心板真实 40 针排针物理坐标，并生成底插 X 轴镜像指纹锁（跨平台无需安装 EDA）
+dupontzero extract-core examples/external_stm32_core_40p/external_stm32_core_40p.eprj3 --mount bottom_plug
+
+# ② 直接以该外部 .eprj3 为物理母版，一键生成 0.000 mil 对插底板 + 生产 Gerber 包
+dupontzero run-case cases/case01_stm32_carrier.json `
+  --core-eprj3 examples/external_stm32_core_40p/external_stm32_core_40p.eprj3 `
+  --out work/from_external --html work/from_external_report.html
+```
+完整字段表与自定义配置指南见 [docs/DIY_GUIDE.md](docs/DIY_GUIDE.md)。
+
+---
+
+## 4. 源码架构与防退化回归体系
+
+<details>
+<summary>展开查看源码模块、独立回归测试集（tests/）与核心物理原则</summary>
+
+- **拒绝一刀切物理策略**：4/6/8 层板默认 `planes_only`（独立完整内电层、表层不盲灌碎铜，避免死铜天线效应与绿油介质电容加载），2 层板保留 `solid` 表底铺地保回流；板角支持 `round / chamfer / square`；丝印按净空与间距自适应 `grid / minimal`。
+- **独立单元测试与 JLCEDA CLI 回归保护（[`tests/`](tests/)）**：覆盖 `pcb_Drc.checkDetailed()` 的 `violations/state/totalCount` 及未来版本未知结构失败闭锁回归（`test_true_gate_drc_schema.py`）、RS-274X `G36/G37` 与 8 层 Gerber 核验（`test_fab_guard.py`）、顶底镜像/指纹锁/`BOMGuard`/自适应策略（`test_mate_and_orchestrator.py`）与外部 `.eprj3` 解析（`test_core_extractor.py`）。
+
+| 模块 | 路径 | 核心职责 |
+|---|---|---|
+| **CLI 底座** | `dupontzero/eda_cli.py` | 自动发现 `lceda-pro.exe`、私有副本、无头重连、`format validate` |
+| **外部解析 & SI 指标** | `dupontzero/core_extractor.py` | 离线解析 `.epcb2` 多层铜皮、外部核心板排针及板面积/串扰/去耦指标 |
+| **对插与指纹锁** | `dupontzero/mate_solver.py` | 顶/底刚体 X 轴镜像、USB/RF 净空区、SHA-256 排母坐标指纹锁 |
+| **电气防呆 & BOMGuard** | `dupontzero/pin_orchestrator.py` | 避保留脚、UART 交叉、100% 嘉立创基础库与 2× 耐压降额审计 |
+| **自适应 2–8L 成板引擎** | `dupontzero/carrier_builder.py` | 双页原理图、2/4/6/8L 内层分流、AABB 椭圆焊盘避碰 + 排针中缝直穿路由 |
+| **双锁严格 DRC 门禁** | `dupontzero/true_gate.py` | 双会话重开验铜、`checkDetailed().violations` + `check()===true`、`SilkGuard S1–S6` |
+| **实产 Gerber 核验** | `dupontzero/fab_exporter.py` | 导出并交叉校验真实 `Gerber.zip`、`PickAndPlace.csv`、`BOM_JLC.csv` |
+| **导图 / 对比工作台 / 评测** | `render_evidence.py` · `report_html.py` · `vendor_bench.py` | 原生 2D/3D/原理图导图、同尺 N 层离线工作台、跨 10 家模型评测台 |
+
+</details>
 
 ---
 
@@ -186,26 +180,28 @@ dupontzero export-fab path/to/project.eprj3 --out work/fab --layers 6
     </td>
     <td valign="top">
       <b>真实打样紫板复盘 → 沉淀 SilkGuard S1–S6 + FabGuard 双层实板护栏</b><br/><br/>
-      前期真板打样（<code>15101913A_Y1_261218</code>）尽管软件 DRC 全为 0，实物仍暴露出蚂蚁糊字、<code>RST→RS</code> 压开窗切字、字符粘连及排针缺逐脚标识四大硬伤。我们已将其固化进 <a href="skills/dupontzero/SKILL.md">通用 2–8 层 Agent Skill</a>、<code>TrueGate</code>（双锁严格 DRC + SilkGuard）与 <code>FabGuard</code>（RS-274X 阻焊开窗核验），实现 4 块实板全部 <b>0 糊字 / 0 切字 / 0 粘连 / 0 绿油盖盘</b>。<br/><br/>
-      👉 <a href="docs/SILKGUARD.md">查看完整实物复盘与 SilkGuard S1–S6 细则</a><br/>
-      👉 <a href="docs/ACCEPTANCE.md">查看完整《立项目标验收表 v0.2.0》与诚实签核能力边界</a>
+      前期真板打样（<code>15101913A_Y1_261218</code>）尽管软件 DRC 全为 0，实物仍暴露糊字、<code>RST→RS</code> 压开窗切字、字符粘连与排针缺标四大硬伤。现已将其固化进 <a href="skills/dupontzero/SKILL.md">通用 2–8 层 Agent Skill</a>、<code>TrueGate</code> 与 <code>FabGuard</code>，5 块实板全部达到 <b>0 糊字 / 0 切字 / 0 粘连 / 0 绿油盖盘</b>。<br/><br/>
+      👉 <a href="docs/SILKGUARD.md">查看完整紫板取证与 SilkGuard S1–S6 细则</a><br/>
+      👉 <a href="docs/ACCEPTANCE.md">查看完整《立项目标验收表 v0.3.0》与 5 案例汇总</a>
     </td>
   </tr>
 </table>
 
-- **软件确定性核验已覆盖**：2–8 层自适应叠层、排母三维镜像零误差、指纹锁防漂移、原生网表、双锁严格 DRC（`violations` + `check(true,false,false)`）、分页飞线、双会话重开验铜、BOM-实板 C 号 100% 对账、`SilkGuard S1–S6` 与 `FabGuard`（Gerber 阻焊/钢网 100% 开窗 + DRL 钻孔对账）。
-- **明确单列为待实物样机实测（`PENDING_PROTOTYPE_TEST`）**：大电流持续温升、模拟采样底噪、高频/射频眼图与 EMI、手工焊接返修手感，绝不用软件检查冒充实物验证。
+- **软件与制造包确定性核验已覆盖**：2/4/6/8 层自适应叠层、顶/底 X 镜像与底插翻层、指纹锁防漂移、双锁严格 DRC、分页飞线、双会话重开验铜、BOM 100% 实板对账、`SilkGuard S1–S6` 与 `FabGuard`（Gerber 阻焊/钢网 100% 开窗 + DRL 钻孔对账）。
+- **明确保留为待实物样机实测（`PENDING_PROTOTYPE_TEST`）**：大电流持续温升、模拟采样底噪、高速/射频 EMI 及手工焊接返修手感（5 块板卡均在 `≤100×100 mm` 免费/特价打样范围内，后续将用已核验 Gerber 实打新板补齐实物微距对比）。
 
 ---
 
-## 6. 多厂商大模型兼容评测（同一版本 · 统一 3 任务）
+## 6. 跨 10 家模型厂商统一兼容评测台
 
-DupontZero 内置零依赖多协议评测台（[vendor_bench.py](dupontzero/vendor_bench.py)，支持 OpenAI 兼容 / Anthropic / Gemini / 本地 Ollama），用**同一作品版本 + 同一组 3 项标准任务**自动判分并留存可复现日志：
+DupontZero 内置纯标准库多协议评测台（[vendor_bench.py](dupontzero/vendor_bench.py)，支持 OpenAI 兼容 / Anthropic / Gemini / 本地 Ollama），用**同一作品版本 + 同一组 3 项确定性任务**（底插 X 轴镜像推导、电气冲突拦截、受控 JSON 引脚编排）自动判分并留存可复现日志：
 
-- **规划与适配 10 家全球厂商**：`Google` · `OpenAI` · `DeepSeekAI` · `字节跳动` · `阿里巴巴` · `腾讯` · `小米` · `Anthropic` · `智谱` · `MiniMax`（模板见 [benchmarks/vendors.example.json](benchmarks/vendors.example.json)，运行方式见 [DIY 指南第 3 步](docs/DIY_GUIDE.md#第-3-步配置大模型-api-key-运行多厂商兼容评测可选)）。
+- **当前状态（诚实口径）**：评测引擎、自动判分器与 10 家全球原厂模板（`Google` / `OpenAI` / `DeepSeekAI` / `字节跳动` / `阿里巴巴` / `腾讯` / `小米` / `Anthropic` / `智谱` / `MiniMax`，见 [benchmarks/vendors.example.json](benchmarks/vendors.example.json)）均已就绪并通过 CI；**坚持零编造数据原则**，待接入实测 API Key / 本地 Ollama 后将按统一模板归档各厂商通过率、报错拦截率与耗时实测表（运行命令见 [DIY 指南第 3 步](docs/DIY_GUIDE.md#第-3-步配置大模型-api-key-运行多厂商兼容评测可选)）。
 
 ---
 
-## 7. 开源许可
+## 7. 开源许可与社区共建
 
-本项目采用 [MIT License](LICENSE) 开源。欢迎高校同学、创客与硬件开发者提交 Issue、分享你的核心板 `.eprj3` 或补充外设模板！
+本项目采用 [MIT License](LICENSE) 开源。欢迎通过仓库结构化 Issue 表单参与共建：
+- 🔌 [提交你常用的核心板档案（.eprj3 / 引脚定义）](https://github.com/xzx071115-bit/DupontZero/issues/new?template=submit_core_board.yml)
+- 🧩 [申请新增外设模块模板（CAN / RS485 / LoRa / 舵机等）](https://github.com/xzx071115-bit/DupontZero/issues/new?template=add_peripheral_module.yml)

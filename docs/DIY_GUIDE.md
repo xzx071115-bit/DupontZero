@@ -51,8 +51,12 @@
 # 1. 生成原生 .eprj3、双会话重开签核、导出 Pinout.csv / BOM.csv / DRC.json 及离线交互报告
 dupontzero run-case my_board.json --html work/my_report.html
 
-# 2. 若你有现成的外部核心板 .eprj3，直接提取其真实排针坐标配对生成底板
-dupontzero run-case my_board.json --core-eprj3 path/to/your_coreboard.eprj3 --html work/my_report.html
+# 2. 实战示例：直接导入外部任意 .eprj3 核心板（仓库自带可复现样例，无需修改内置代码）
+# 2a. 纯离线 5ms 提取外部核心板真实 40 针排针坐标，并输出底插 X 轴镜像指纹锁（Windows/macOS/Linux 通用）
+dupontzero extract-core examples/external_stm32_core_40p/external_stm32_core_40p.eprj3 --mount bottom_plug
+
+# 2b. 以该外部 .eprj3 为物理母版，直接生成 0.000 mil 对插底板 + Gerber/CPL 制造包
+dupontzero run-case cases/case01_stm32_carrier.json --core-eprj3 examples/external_stm32_core_40p/external_stm32_core_40p.eprj3 --out work/from_external --html work/from_external_report.html
 
 # 3. 一键导出本机嘉立创EDA原生 2D / 3D / 双页原理图高清 PNG 证据图
 dupontzero render-evidence work/my_smartcar_carrier/my_smartcar_carrier/my_smartcar_carrier.eprj3 --out work/renders

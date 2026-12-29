@@ -66,6 +66,7 @@
       <a class="btn ghost" href="case02_report.html">Case 02 · 2层拦截回滚</a>
       <a class="btn ghost" href="case03_report.html">Case 03 · ESP32-S3 4层</a>
       <a class="btn ghost" href="case04_report.html">Case 04 · ESP32-S3 6层</a>
+      <a class="btn ghost" href="case05_report.html">Case 05 · STM32 8层底插</a>
       <a class="btn ghost" href="https://github.com/xzx071115-bit/DupontZero">GitHub 源码仓</a>
     </div>
   </div>
@@ -133,44 +134,44 @@
     </div>
   </section>
 
-  <!-- 2. Native JLCEDA Pro v0.2 Evidence Gallery (4L STM32 + 4L ESP32-S3 + 6L Dense Carrier) -->
+  <!-- 2. Native JLCEDA Pro v0.3 Evidence Gallery (4L + 6L + 8L V-Cut Bottom-Plug) -->
   <section class="card" id="gallery">
-    <h2>🏛️ 嘉立创EDA专业版 4.1.128 原生实拍渲染图集（v0.2 自适应圆角 + 加粗网格丝印 + 6层内走线）</h2>
+    <h2>🏛️ 嘉立创EDA专业版 4.1.128 原生实拍渲染图集（4L 圆角 / 6L RF 净空 / 8L 拼板直角底插）</h2>
     <p style="font-size:13px;color:var(--muted);margin-top:-6px;margin-bottom:14px;">
-      由 <code>dupontzero render-evidence</code> 驱动本机无头引擎真实导出。相比 v0.1：板面积缩小 <strong>-25%~-28%</strong>、近距平行串扰 <code>&lt;3W</code> 降至 <strong>0.0 mm</strong>、双锁严格 DRC <strong>0 错</strong>、Gerber <code>GTS/GBS</code> 阻焊开窗 <strong>100.0%</strong>。
+      由 <code>dupontzero render-evidence</code> 驱动本机无头引擎真实导出。5 块板卡全面覆盖 <strong>2/4/6/8 层</strong>、<strong>圆角/倒角/90°拼板直角</strong> 与 <strong>顶插/底插翻层 X 镜像</strong>，全系近距平行串扰 <strong>0.0 mm</strong>、双锁严格 DRC <strong>0 错</strong>、Gerber <code>GTS/GBS</code> 阻焊开窗 <strong>100.0%</strong>。
     </p>
     <div class="grid3" style="margin-bottom:14px;">
       <div>
         <img class="audit-img" src="assets/evidence/case01_pcb_2d.png" alt="Case 01 STM32 4层底板 2D 预览" />
-        <div style="font-size:12px;color:var(--muted);margin-top:6px;"><strong>Case 01 · STM32 4L</strong> (65.4×75.7 mm)：平滑圆角、40P 外侧网格丝印、竖排外设、<code>planes_only</code></div>
-      </div>
-      <div>
-        <img class="audit-img" src="assets/evidence/case03_pcb_2d.png" alt="Case 03 ESP32-S3 4层底板 2D 预览" />
-        <div style="font-size:12px;color:var(--muted);margin-top:6px;"><strong>Case 03 · ESP32-S3 4L</strong> (71.3×91.4 mm)：44P 网格丝印、北侧 4 层 RF 全净空、精确排针中缝直穿</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;"><strong>Case 01 · STM32 4L</strong> (65.4×75.7 mm)：平滑圆角、40P 外侧网格丝印、<code>planes_only</code></div>
       </div>
       <div>
         <img class="audit-img" src="assets/evidence/case04_pcb_2d.png" alt="Case 04 ESP32-S3 6层高密度底板 2D 预览" />
-        <div style="font-size:12px;color:var(--muted);margin-top:6px;"><strong>Case 04 · ESP32-S3 6L 5模块</strong> (70.8×91.4 mm)：<code>L16/L17</code> 内层信号分流、19 份 Gerber 全过</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;"><strong>Case 04 · ESP32-S3 6L 5模块</strong> (70.8×91.4 mm)：北侧 6 层 RF 净空、<code>L16/L17</code> 内层信号分流</div>
+      </div>
+      <div>
+        <img class="audit-img" src="assets/evidence/case05_pcb_2d.png" alt="Case 05 STM32 8层底插 V-Cut 2D 预览" />
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;"><strong>Case 05 · STM32 8L 底插</strong> (64.9×80.0 mm)：90° V-Cut 直角、PIN1 自动镜像右侧、21 份 Gerber</div>
       </div>
     </div>
     <div class="grid3">
       <div>
         <img class="audit-img" src="assets/evidence/case01_pcb_3d.png" alt="Case 01 3D 预览" />
-        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Case 01 · 3D 实体渲染（双排母 + 外设排针 + 4×M3 孔）</div>
-      </div>
-      <div>
-        <img class="audit-img" src="assets/evidence/case04_pcb_3d.png" alt="Case 04 6层 3D 预览" />
-        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Case 04 · 6 层 5 模块 3D 渲染（强弱电异侧物理隔离）</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Case 01 · 4 层平滑圆角 3D 渲染（顶插双排母 + 外设竖排）</div>
       </div>
       <div>
         <img class="audit-img" src="assets/evidence/case04_pcb_editor.png" alt="Case 04 6层 PCB 编辑器视图" />
-        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Case 04 · 嘉立创EDA 6 层编辑器视图（北侧黑色 RF 全层挖空）</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Case 04 · 6 层编辑器视图（北侧黑色 RF 全层挖空 + 内层走线）</div>
+      </div>
+      <div>
+        <img class="audit-img" src="assets/evidence/case05_pcb_3d.png" alt="Case 05 8层底插 3D 预览" />
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;">Case 05 · 8 层底插 3D 渲染（双排母物理焊接于底层 + 90° 拼板直角）</div>
       </div>
     </div>
   </section>
 
-  <!-- 3. Four Verified Real .eprj3 Case Reports -->
-  <h2 style="margin-bottom:12px;">🔬 4 个本机 JLCEDA Pro 4.1.128 实跑 .eprj3 同尺对比与多层交互工作台</h2>
+  <!-- 3. Five Verified Real .eprj3 Case Reports -->
+  <h2 style="margin-bottom:12px;">🔬 5 个本机 JLCEDA Pro 4.1.128 实跑 .eprj3 同尺对比与多层交互工作台</h2>
   <div class="grid4">
     <div class="card">
       <h3>Case 01 · STM32 4层自适应底板</h3>
@@ -179,9 +180,8 @@
         <span class="m">strict DRC 0</span>
         <span class="m">阻焊开窗 100%</span>
         <span class="m">串扰 0.0 mm</span>
-        <span class="m">65.4×75.7 mm</span>
       </div>
-      <a class="btn primary" href="case01_report.html">打开 Case 01 对比工作台 →</a>
+      <a class="btn primary" href="case01_report.html">打开 Case 01 工作台 →</a>
     </div>
 
     <div class="card">
@@ -191,9 +191,8 @@
         <span class="m">strict DRC 0</span>
         <span class="m">+5mil 自动回滚</span>
         <span class="m">阻焊开窗 100%</span>
-        <span class="m">63.5×75.7 mm</span>
       </div>
-      <a class="btn primary" href="case02_report.html">打开 Case 02 回滚工作台 →</a>
+      <a class="btn primary" href="case02_report.html">打开 Case 02 工作台 →</a>
     </div>
 
     <div class="card">
@@ -203,21 +202,30 @@
         <span class="m">strict DRC 0</span>
         <span class="m">RF 4层全净空</span>
         <span class="m">阻焊开窗 100%</span>
-        <span class="m">71.3×91.4 mm</span>
       </div>
-      <a class="btn primary" href="case03_report.html">打开 Case 03 对比工作台 →</a>
+      <a class="btn primary" href="case03_report.html">打开 Case 03 工作台 →</a>
     </div>
 
     <div class="card">
       <h3>Case 04 · ESP32-S3 6层高密度板</h3>
-      <p style="font-size:12.5px;color:var(--muted);"><code>6L / planes_only / round / grid</code>。5 大外设模块，真实 <code>L16/L17</code> 内信号分流，19 份 Gerber（G1..G4）全通过！</p>
+      <p style="font-size:12.5px;color:var(--muted);"><code>6L / planes_only / round / grid</code>。5 大外设模块，真实 <code>L16/L17</code> 内信号分流，19 份 Gerber（G1..G4）全过。</p>
       <div class="metrics">
         <span class="m">6L 内层走线</span>
         <span class="m">strict DRC 0</span>
         <span class="m">19 Gerber 100%</span>
-        <span class="m">70.8×91.4 mm</span>
       </div>
-      <a class="btn primary" href="case04_report.html">打开 Case 04 6层工作台 →</a>
+      <a class="btn primary" href="case04_report.html">打开 Case 04 工作台 →</a>
+    </div>
+
+    <div class="card">
+      <h3>Case 05 · STM32 8层 V-Cut 底插</h3>
+      <p style="font-size:12.5px;color:var(--muted);"><code>8L / planes_only / square / 底插镜像</code>。<code>L16/L19</code> 四平面全屏蔽带状线、90° 拼板直角、排母翻底层 0.0 mil、21 份 Gerber。</p>
+      <div class="metrics">
+        <span class="m">8L 全屏蔽</span>
+        <span class="m">90° 直角 + 底插</span>
+        <span class="m">21 Gerber 100%</span>
+      </div>
+      <a class="btn primary" href="case05_report.html">打开 Case 05 8层工作台 →</a>
     </div>
   </div>
 
